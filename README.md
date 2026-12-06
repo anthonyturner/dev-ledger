@@ -25,5 +25,13 @@ Private local invoice tracker for one person. Use Node.js 24 or later.
 - `lib/ledger`: one `Command` per action and the `LedgerService` that runs each in a single write transaction.
 - `lib/server`: wiring from environment variables. `app/api/ledger/route.ts` is the HTTP edge.
 
-This build is for local use on a trusted personal computer. It binds to localhost and checks the request origin for updates. Hosted use requires a signed-in owner account, authorization and managed storage before any real records are used online.
+## Sign-in and access
+
+Copy `.env.example` to `.env.local` and fill it in.
+
+- **Hosted / default (`DEV_LEDGER_AUTH=github`)**: only the GitHub account whose numeric id is `OWNER_GITHUB_ID` can sign in. Every page redirects to GitHub sign-in, and the API checks the session again on every read and write, so the page redirect is never the only guard. Missing or malformed `OWNER_GITHUB_ID` fails closed (HTTP 503).
+- **Local only (`DEV_LEDGER_AUTH=local`)**: no sign-in, but only requests addressed to 127.0.0.1, localhost or ::1 are served.
+- In both modes, changes must come from a Dev Ledger page on the same origin.
+
+GitHub OAuth app settings: homepage `https://<your-domain>`, callback `https://<your-domain>/api/auth/callback/github` (add a second app with `http://localhost:3000/...` for local GitHub sign-in testing).
 
