@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LibsqlDatabase } from "../lib/data/libsql";
 import type { LedgerService } from "../lib/ledger/ledger-service";
 import type { State } from "../lib/domain/model";
-import { buildSchedule, totals, type RentSource } from "../lib/domain/rent";
+import { buildSchedule, statementOf, totals, type RentSource } from "../lib/domain/rent";
 import { issuedNovemberInvoice, makeLedger } from "./helpers";
 
 const source = (patch: Partial<RentSource>): RentSource => ({
@@ -27,6 +27,25 @@ describe("buildSchedule", () => {
   });
   it("is empty-safe", () => {
     expect(totals([])).toMatchObject({ balance: 0, projected: 0 });
+  });
+});
+
+describe("statementOf", () => {
+  it("gives the date range, totals, and upcoming and overdue planned payments", () => {
+    const lines = buildSchedule([
+      source({ key: "a", kind: "opening", amount: 80000, date: "2026-11-01" }),
+      source({ key: "b", kind: "payment", amount: 10000, date: "2026-12-01", state: "planned" }),
+      source({ key: "c", kind: "payment", amount: 40000, date: "2026-12-06", state: "planned" }),
+      source({ key: "d", kind: "payment", amount: 40000, date: "2026-12-11", state: "planned" }),
+    ]);
+    const statement = statementOf(lines, "2026-12-06");
+    expect(statement.range).toEqual({ from: "2026-11-01", through: "2026-12-11" });
+    expect(statement.upcoming.map((l) => l.key)).toEqual(["c", "d"]);
+    expect(statement.overdue.map((l) => l.key)).toEqual(["b"]);
+    expect(statement.totals).toMatchObject({ balance: 80000, planned: 90000, projected: -10000 });
+  });
+  it("handles an empty schedule", () => {
+    expect(statementOf([], "2026-12-06")).toMatchObject({ range: null, upcoming: [], overdue: [] });
   });
 });
 

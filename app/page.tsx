@@ -7,6 +7,8 @@ import { totals as rentTotals } from "../lib/domain/rent";
 import { periodRange, type PeriodMode } from "../lib/domain/period";
 import { BUILT_IN_JOB_TYPES, balanceOf, invoiceLabel, kinds, money, status, workLabel, type Client, type Invoice, type JobType, type Settlement, type State, type Work } from "../lib/model";
 import { JobTypeSettings } from "./job-types";
+import { printAs } from "./print";
+import { WorkReport } from "./work-report";
 
 function localDate(value = new Date()) {
   const pad = (part: number) => String(part).padStart(2, "0");
@@ -167,7 +169,7 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
   return <>
     <div className="detail-tools actions">
       <button className="secondary" onClick={close}>Back to invoices</button>
-      <button className="secondary" onClick={() => window.print()}>Print / save PDF</button>
+      <button className="secondary" onClick={() => printAs(`Invoice ${invoiceLabel(invoice)} - ${invoice.client_name}`)}>Print / save PDF</button>
       {!invoice.issued && <button onClick={() => act({ type: "issue", id: invoice.id, date: today })}>Mark issued</button>}
       {!invoice.issued && !confirmDiscard && <button className="secondary" onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
       {confirmDiscard && !invoice.issued && <button className="warning" onClick={async () => { if (await act({ type: "discard", id: invoice.id })) close(); }}>Confirm discard</button>}
@@ -219,6 +221,7 @@ export default function Page() {
   const [view, setView] = useState<View>("Overview");
   const [clientEdit, setClientEdit] = useState<Client | "new" | null>(null);
   const [workEdit, setWorkEdit] = useState<Work | "new" | null>(null);
+  const [workReport, setWorkReport] = useState(false);
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -249,7 +252,7 @@ export default function Page() {
     }
   };
   function go(next: View) {
-    setView(next); setSelected(null); setCreating(false); setClientEdit(null); setWorkEdit(null); setError("");
+    setView(next); setSelected(null); setCreating(false); setClientEdit(null); setWorkEdit(null); setWorkReport(false); setError("");
   }
   function open(invoice: Invoice) { go("Invoices"); setSelected(invoice.id); }
   const outstanding = state?.invoices.filter((item) => item.issued).reduce((sum, item) => sum + balanceOf(item), 0) ?? 0;
@@ -271,7 +274,10 @@ export default function Page() {
     <main className={selectedInvoice ? "content printing" : "content"}>
       <header className="heading"><div><h1>{view}</h1><p>{subtitles[view]}</p></div>
         {state && view === "Clients" && !clientEdit && <button onClick={() => setClientEdit("new")}>Add client</button>}
-        {state && view === "Work log" && state.clients.length > 0 && !workEdit && <button onClick={() => setWorkEdit("new")}>Log work</button>}
+        {state && view === "Work log" && state.clients.length > 0 && !workEdit && !workReport && <div className="actions">
+          {state.work.length > 0 && <button className="secondary" onClick={() => setWorkReport(true)}>Print / save PDF</button>}
+          <button onClick={() => setWorkEdit("new")}>Log work</button>
+        </div>}
         {state && view === "Invoices" && !selectedInvoice && !creating && <div className="actions">
           {state.invoices.length > 0 && <button className="secondary" onClick={() => exportInvoices(state, today)}>Export CSV</button>}
           {state.clients.length > 0 && <button onClick={() => setCreating(true)}>Create invoice</button>}
@@ -293,12 +299,12 @@ export default function Page() {
           {clientEdit && <ClientForm key={clientEdit === "new" ? "new" : clientEdit.id} client={clientEdit === "new" ? undefined : clientEdit} act={act} close={() => setClientEdit(null)} />}
           <section className="panel"><h2>Clients</h2>{state.clients.length ? <div className="record-list">{state.clients.map((item) => <button className="record" key={item.id} onClick={() => setClientEdit(item)}><span><strong>{item.name}</strong>{item.email && <small>{item.email}</small>}</span><span>{money(item.rate)}/h · Edit</span></button>)}</div> : <Empty>Add a client to start tracking work.</Empty>}</section>
         </>}
-        {view === "Work log" && <>
+        {view === "Work log" && (workReport ? <WorkReport state={state} today={today} close={() => setWorkReport(false)} /> : <>
           {workEdit && <WorkForm key={workEdit === "new" ? "new" : workEdit.id} entry={workEdit === "new" ? undefined : workEdit} clients={state.clients} jobTypes={state.jobTypes} today={today} act={act} close={() => setWorkEdit(null)} />}
           <section className="panel"><h2>Work entries</h2>{state.work.length ? <div className="table-scroll"><table className="work-table"><thead><tr><th>Date</th><th>Work</th><th className="right">Hours · rate</th><th className="right">Amount</th><th>Invoice</th></tr></thead><tbody>{state.work.map((item) => <tr key={item.id}>
             <td className="work-date">{item.date}</td><td className="work-what">{item.job_type && <span className="job-tag">{item.job_type}</span>}{item.description && <span className="work-description">{item.description}</span>}<small>{clientName(item.client_id)}</small></td><td className="right work-time">{item.minutes ? hours(item.minutes) + " h · " + money(item.rate) : "Fixed fee"}</td><td className="right work-amount">{money(item.amount)}</td><td className="work-action">{item.invoice_id ? invoiceLabel(state.invoices.find((invoice) => invoice.id === item.invoice_id) ?? { id: item.invoice_id, number: null }) : <button className="text-button" onClick={() => setWorkEdit(item)}>Edit</button>}</td>
           </tr>)}</tbody></table></div> : <Empty>{state.clients.length ? "No work logged yet." : "Add a client before you log work."}</Empty>}</section>
-        </>}
+        </>)}
         {view === "Invoices" && (selectedInvoice ? <InvoiceDetail key={selectedInvoice.id} state={state} invoice={selectedInvoice} today={today} act={act} close={() => setSelected(null)} /> : <>
           {creating && <InvoiceForm state={state} today={today} act={act} close={() => setCreating(false)} />}
           <section className="panel"><h2>All invoices</h2>{state.invoices.length ? <div className="record-list">{state.invoices.map((item) => <button className="record" key={item.id} onClick={() => open(item)}><span><strong>{invoiceLabel(item)} · {item.client_name}</strong><small>Due {item.due}</small></span><span><StatusPill invoice={item} today={today} /><strong>{money(balanceOf(item))}</strong></span></button>)}</div> : <Empty>Log work, then create your first invoice.</Empty>}</section>

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { money, type State } from "../lib/model";
 import { totals, type RentLine } from "../lib/domain/rent";
 import { Amount, ClientSelect, Empty, Field, cents, type Act } from "./components";
+import { RentStatement } from "./rent-statement";
 
 const labels: Record<RentLine["kind"], string> = { opening: "Opening balance", charge: "Rent charge", payment: "Payment", credit: "Rent credit from work" };
 
@@ -13,6 +14,7 @@ export function RentSchedule({ state, today, act }: { state: State; today: strin
   const [client, setClient] = useState(String(withEntries?.id ?? state.clients[0]?.id ?? ""));
   const [kind, setKind] = useState("payment");
   const [reversing, setReversing] = useState<number | null>(null);
+  const [printing, setPrinting] = useState(false);
   if (!state.clients.length) return <Empty>Add the person you pay rent to under Clients first.</Empty>;
   const lines = state.rentSchedule.filter((line) => String(line.client_id) === client);
   const sum = totals(lines);
@@ -35,8 +37,14 @@ export function RentSchedule({ state, today, act }: { state: State; today: strin
     void act({ type: "rent-paid", id, date: new FormData(event.currentTarget).get("date") });
   }
 
+  const selected = state.clients.find((item) => String(item.id) === client);
+  if (printing && selected) return <RentStatement client={selected} lines={lines} profile={state.profile} today={today} close={() => setPrinting(false)} />;
+
   return <>
-    <div className="fields"><Field label="Rent paid to"><ClientSelect clients={state.clients} value={client} onChange={setClient} /></Field></div>
+    <div className="rent-toolbar">
+      <div className="fields"><Field label="Rent paid to"><ClientSelect clients={state.clients} value={client} onChange={setClient} /></Field></div>
+      <button type="button" className="secondary" disabled={!selected} onClick={() => setPrinting(true)}>Print / save PDF</button>
+    </div>
     <div className="metrics">
       <article><span>Opening balance</span><strong>{money(sum.opening)}</strong></article>
       <article><span>Charges</span><strong>{money(sum.charges)}</strong></article>
