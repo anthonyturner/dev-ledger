@@ -69,18 +69,18 @@ export function RentSchedule({ state, today, act }: { state: State; today: strin
       </div>
       <div className="actions"><button type="submit" className="warning">Confirm</button><button type="button" className="secondary" onClick={() => setReversing(null)}>Cancel</button></div>
     </form>}
-    <section className="panel"><h2>Schedule</h2>{lines.length ? <div className="table-scroll"><table>
-      <thead><tr><th>Date</th><th>Entry</th><th>Status</th><th className="right">Amount</th><th className="right">Balance</th><th></th></tr></thead>
+    <section className="panel"><h2>Schedule</h2>{lines.length ? <div className="table-scroll"><table className="rent-table">
+      <thead><tr><th>Date</th><th>Entry</th><th>Status</th><th className="right">Amount</th><th className="right">Balance</th><th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{lines.map((line) => <tr key={line.key} className={line.state === "reversed" ? "reversed" : undefined}>
-        <td>{line.date}</td>
-        <td>{labels[line.kind]}{line.note && <small>{line.note}</small>}
+        <td className="rent-date">{line.date}</td>
+        <td className="rent-entry"><span className="rent-kind">{labels[line.kind]}</span>{line.note && <small>{line.note}</small>}
           {line.kind === "credit" && <small>Linked to {invoiceNumber(line)}. Change it on the invoice.</small>}
           {line.state === "reversed" && <small>Reversed: {line.reversed_reason}</small>}</td>
-        <td>{line.state === "planned" ? <form className="rent-confirm" onSubmit={(event) => markPaid(event, line.rent_id!)}><input type="date" name="date" aria-label="Actual payment date" defaultValue={today} required /><button className="text-button">Mark paid</button></form>
+        <td className="rent-status">{line.state === "planned" ? <form className="rent-confirm" onSubmit={(event) => markPaid(event, line.rent_id!)}><span className="rent-planned">Planned</span><input type="date" name="date" aria-label="Actual payment date" defaultValue={today} required /><button className="text-button">Mark paid</button></form>
           : line.state === "reversed" ? "Reversed" : line.kind === "payment" ? "Paid" : line.kind === "credit" ? "Credited" : "Owed"}</td>
-        <td className="right">{line.state === "reversed" ? <s>{money(line.amount)}</s> : (line.kind === "opening" || line.kind === "charge" ? "" : "−") + money(line.amount)}</td>
-        <td className="right">{line.state === "planned" ? <small>{money(line.projected)} projected</small> : money(line.balance)}</td>
-        <td>{line.rent_id !== null && line.state !== "reversed" && reversing === null && <button type="button" className="text-button" onClick={() => setReversing(line.rent_id)}>Reverse</button>}</td>
+        <td className="right rent-amount" data-label="Amount">{line.state === "reversed" ? <s>{money(line.amount)}</s> : (line.kind === "opening" || line.kind === "charge" ? "" : "−") + money(line.amount)}</td>
+        <td className="right rent-balance" data-label={line.state === "planned" ? "Projected" : "Balance"}>{line.state === "planned" ? <>{money(line.projected)}<small>projected</small></> : money(line.balance)}</td>
+        <td className="rent-action">{line.rent_id !== null && line.state !== "reversed" && reversing === null && <button type="button" className="text-button" onClick={() => setReversing(line.rent_id)}>Reverse</button>}</td>
       </tr>)}</tbody>
     </table></div> : <Empty>Add an opening balance or a rent charge to start the schedule.</Empty>}</section>
   </>;

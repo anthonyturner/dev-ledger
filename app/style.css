@@ -63,7 +63,7 @@ nav button.active { color: var(--ink-strong); background: var(--raised); box-sha
 .table-scroll { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; text-align: start; margin-top: .5rem; }
 td, th { border-bottom: 1px solid var(--line); padding: .7rem .6rem; text-align: start; vertical-align: top; }
-td { overflow-wrap: anywhere; font-size: .92rem; }
+td { overflow-wrap: break-word; font-size: .92rem; }
 th { font: 500 .7rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .right { text-align: right; white-space: nowrap; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); }
@@ -87,8 +87,17 @@ th { font: 500 .7rem var(--mono); letter-spacing: .08em; text-transform: upperca
 .segmented button[aria-pressed="true"] { background: var(--raised); color: var(--ink-strong); }
 .error { background: #2d1416; color: var(--bad); border: 1px solid var(--bad-line); border-radius: 8px; margin-bottom: 1rem; padding: .6rem .8rem; }
 .hint { color: var(--muted); font-size: .82rem; margin: .6rem 0 0; }
-.rent-confirm { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
-.rent-confirm input { width: auto; }
+/* iOS Safari sizes date inputs by their content and ignores width: 100% unless the native look is reset. */
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-height: 2.5rem; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rent-confirm { display: grid; gap: .4rem; justify-items: start; }
+.rent-confirm input { width: 9.75rem; max-width: 100%; padding: .35rem .5rem; font-size: .85rem; }
+.rent-planned { color: var(--soft); }
+.rent-table .rent-date, .rent-table .rent-kind, .rent-table .text-button { white-space: nowrap; }
+.rent-table .rent-entry { min-width: 9.5rem; }
+.rent-table td, .rent-table th { padding-left: .45rem; padding-right: .45rem; }
+.rent-table .rent-balance small { font-family: var(--sans, inherit); }
 .reversed td, .reversed dt, .reversed dd { color: var(--muted); }
 .reversed s { text-decoration-thickness: 1px; }
 
@@ -117,6 +126,27 @@ th { font: 500 .7rem var(--mono); letter-spacing: .08em; text-transform: upperca
   .local-label { display: none; }
 }
 @media (max-width: 520px) { .period span { display: block; float: none; } }
+/* Phone portrait: each rent entry becomes a card instead of a squeezed table row. */
+@media (max-width: 560px) {
+  .rent-table thead { display: none; }
+  .rent-table, .rent-table tbody { display: block; margin: 0; }
+  .rent-table tr { display: grid; grid-template-columns: 1fr auto; gap: .35rem .8rem; padding: .85rem 0; border-bottom: 1px solid var(--line); }
+  .rent-table td { border: 0; padding: 0; }
+  .rent-table .rent-date { grid-column: 1; grid-row: 1; color: var(--muted); font-family: var(--mono); font-size: .82rem; }
+  .rent-table .rent-status { grid-column: 2; grid-row: 1; text-align: right; font-size: .85rem; }
+  .rent-table .rent-entry { grid-column: 1 / -1; min-width: 0; }
+  .rent-table .rent-kind { font-weight: 600; color: var(--ink-strong); }
+  .rent-table .rent-amount, .rent-table .rent-balance { display: flex; justify-content: space-between; gap: .5rem; text-align: right; }
+  .rent-table .rent-amount { grid-column: 1; }
+  .rent-table .rent-balance { grid-column: 2; }
+  .rent-table .rent-amount::before, .rent-table .rent-balance::before { content: attr(data-label); font: 500 .7rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); align-self: center; }
+  .rent-table .rent-balance small { display: none; }
+  .rent-table .rent-status:has(.rent-confirm) { grid-column: 1 / -1; grid-row: auto; order: 5; text-align: left; }
+  .rent-table .rent-confirm { grid-template-columns: auto 1fr auto; align-items: center; width: 100%; }
+  .rent-table .rent-confirm input { width: 100%; }
+  .rent-table .rent-action { grid-column: 1 / -1; order: 6; }
+  .rent-table .rent-action:empty { display: none; }
+}
 @media print {
   :root { background: white; color: black; font-size: 11pt; }
   .sidebar, .heading, .error, .detail-tools { display: none !important; }
