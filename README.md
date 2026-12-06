@@ -8,7 +8,7 @@ A private work log, invoicing, payment and credit tracker, and rent schedule for
 - Open the draft, review it, and mark it issued. Choose **Print / save PDF** and the operating system's PDF destination to save a shareable invoice. Record invoice payments and agreed offsets against the invoice. Track money you pay toward rent in Rent payments.
 - Export an invoice summary with **Export CSV** on the Invoices screen. The export is not a full database backup.
 - Records live in `data/dev-ledger.db` by default. To back up the database, stop the app and copy the data directory, including any SQLite sidecar files.
-- `DATABASE_URL` selects another database: `file:/path/to.db` locally, or `libsql://<db>.turso.io` with `DATABASE_AUTH_TOKEN` for a hosted Turso database. Migrations run automatically on first request.
+- `DATABASE_URL` selects another SQLite file, e.g. `file:C:/Users/<you>/DevLedger/dev-ledger.db`. Migrations run automatically on first request.
 
 ## Hosting
 
@@ -27,13 +27,12 @@ See [DEPLOY.md](DEPLOY.md) for Turso, the GitHub OAuth app, Vercel, installing o
 - `lib/ledger`: one `Command` per action and the `LedgerService` that runs each in a single write transaction.
 - `lib/server`: wiring from environment variables. `app/api/ledger/route.ts` is the HTTP edge.
 
-## Sign-in and access
+## Access
 
-Copy `.env.example` to `.env.local` and fill it in.
+Copy `.env.example` to `.env.local` and fill it in. The server only listens on 127.0.0.1.
 
-- **Hosted / default (`DEV_LEDGER_AUTH=github`)**: only the GitHub account whose numeric id is `OWNER_GITHUB_ID` can sign in. Every page redirects to GitHub sign-in, and the API checks the session again on every read and write, so the page redirect is never the only guard. Missing or malformed `OWNER_GITHUB_ID` fails closed (HTTP 503).
-- **Local only (`DEV_LEDGER_AUTH=local`)**: no sign-in, but only requests addressed to 127.0.0.1, localhost or ::1 are served.
-- In both modes, changes must come from a Dev Ledger page on the same origin.
-
-GitHub OAuth app settings: homepage `https://<your-domain>`, callback `https://<your-domain>/api/auth/callback/github` (add a second app with `http://localhost:3000/...` for local GitHub sign-in testing).
+- **On the PC**: open http://127.0.0.1:3000. Loopback requests are always allowed.
+- **From your phone or laptop (`DEV_LEDGER_ACCESS=tailscale`, the default)**: run `tailscale serve` on the PC to publish an HTTPS address on your tailnet. Serve adds a `Tailscale-User-Login` header (and strips any copy a client sends), and the API allows only the login in `OWNER_TAILSCALE_LOGIN`. If that is missing, remote requests fail closed (HTTP 503).
+- **This PC only (`DEV_LEDGER_ACCESS=local`)**: every non-loopback request is refused.
+- In every mode, changes must come from a Dev Ledger page on the same origin. The API checks access on every read and write.
 
