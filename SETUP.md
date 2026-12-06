@@ -33,6 +33,15 @@ This sets up two tasks for your Windows user. No administrator rights are needed
 
 Logs are in `%LOCALAPPDATA%\DevLedger\logs`. To remove both tasks, run the same command with `-Uninstall`.
 
+To update to the latest version, or just restart the server, run one of these in the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\update.ps1                # pull, build, restart
+powershell -ExecutionPolicy Bypass -File scripts\windows\update.ps1 -RestartOnly   # restart only
+```
+
+Don't use `Stop-ScheduledTask` on its own: it ends the hidden window but leaves the server running on port 3000. `scripts\windows\stop.ps1` stops it completely.
+
 **Choose a backup folder that isn't on the same disk as the database if you can**, such as a second drive or an encrypted USB drive. The backups contain all your financial records, so keep them private.
 
 ## 3. Reach it from your phone and laptop (Tailscale)
@@ -58,7 +67,7 @@ Nothing is stored offline on your devices. When the PC is off or asleep, the app
 
 ## 5. Restore from a backup
 
-1. Stop the server: run `Stop-ScheduledTask -TaskName "Dev Ledger"` in PowerShell.
+1. Stop the server: run `powershell -ExecutionPolicy Bypass -File scripts\windows\stop.ps1`.
 2. Point `DATABASE_URL` at a **new, empty** file, for example `file:C:/Users/<you>/DevLedger/restored.db`.
 3. Run `npm run db:restore -- "D:\DevLedgerBackups\dev-ledger-<timestamp>.json"`. The restore refuses to run on a database that already has records, or one at a different schema version.
 4. Run `npm run db:check` to confirm the counts. Then start the server with `Start-ScheduledTask -TaskName "Dev Ledger"`.

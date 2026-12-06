@@ -25,6 +25,7 @@ $logs = Join-Path $env:LOCALAPPDATA "DevLedger\logs"
 $names = @("Dev Ledger", "Dev Ledger backup")
 
 if ($Uninstall) {
+  & (Join-Path $PSScriptRoot "stop.ps1")
   foreach ($name in $names) { Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue }
   Write-Host "Removed the Dev Ledger scheduled tasks. Your database and backups were not touched."
   exit 0
@@ -52,6 +53,7 @@ $backupSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontSto
 Register-ScheduledTask -TaskName "Dev Ledger backup" -Force -Action $backup -Settings $backupSettings `
   -Trigger (New-ScheduledTaskTrigger -Daily -At $BackupTime) -Description "Daily Dev Ledger backup to $BackupDir" | Out-Null
 
+& (Join-Path $PSScriptRoot "stop.ps1")
 Start-ScheduledTask -TaskName "Dev Ledger"
 Write-Host "Dev Ledger will start at sign-in (started now): http://127.0.0.1:3000"
 Write-Host "Daily backup at $BackupTime to $BackupDir, keeping the newest $Keep. Logs: $logs"
