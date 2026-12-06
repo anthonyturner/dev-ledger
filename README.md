@@ -10,7 +10,20 @@ Private local invoice tracker for one person. Use Node.js 24 or later.
 - Enter your billing name in Settings and add a client. Log hourly work or fixed-price work. An invoice uses unbilled entries in the selected calendar day, Monday-to-Sunday week, or calendar month.
 - Open the draft, review it, and mark it issued. Choose **Print / save PDF** and the operating system's PDF destination to save a shareable invoice. Record invoice payments and agreed offsets against the invoice. Track money you pay toward rent in Rent payments.
 - Export an invoice summary with **Export CSV** on the Invoices screen. The export is not a full database backup.
-- Records live in `data/invoice-desk.sqlite` by default. To back up the database, stop the app and copy the data directory, including any SQLite sidecar files. The optional `INVOICE_DESK_DB` environment variable selects a different database path.
+- Records live in `data/dev-ledger.db` by default. To back up the database, stop the app and copy the data directory, including any SQLite sidecar files.
+- `DATABASE_URL` selects another database: `file:/path/to.db` locally, or `libsql://<db>.turso.io` with `DATABASE_AUTH_TOKEN` for a hosted Turso database. Migrations run automatically on first request.
+
+## Development
+
+- `npm test` runs the ledger tests against a throwaway database, including the worked example ($480 − $100 vehicle − $200 rent = $180).
+- `npm run typecheck` and `npm run build` must pass; CI runs all three on every pull request.
+
+## Code layout
+
+- `lib/domain`: pure rules (money, periods, validation, status). No I/O.
+- `lib/data`: the `Database` port, its libSQL adapter, and append-only migrations with database-level guards.
+- `lib/ledger`: one `Command` per action and the `LedgerService` that runs each in a single write transaction.
+- `lib/server`: wiring from environment variables. `app/api/ledger/route.ts` is the HTTP edge.
 
 This build is for local use on a trusted personal computer. It binds to localhost and checks the request origin for updates. Hosted use requires a signed-in owner account, authorization and managed storage before any real records are used online.
 
