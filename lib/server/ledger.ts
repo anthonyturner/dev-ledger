@@ -7,11 +7,11 @@ import { LedgerService } from "../ledger/ledger-service";
 
 let ready: Promise<LedgerService> | undefined;
 
-/** Database location: DATABASE_URL (libsql://… for Turso, or file:…); defaults to a local file. */
+/** SQLite file location: DATABASE_URL (file:…); defaults to data/dev-ledger.db in the app folder. */
 export function databaseConfig() {
   const url = process.env.DATABASE_URL || "file:" + resolve("data", "dev-ledger.db");
   if (url.startsWith("file:")) mkdirSync(dirname(url.slice(5)), { recursive: true });
-  return { url, authToken: process.env.DATABASE_AUTH_TOKEN || undefined };
+  return { url };
 }
 
 export function getLedger(): Promise<LedgerService> {
