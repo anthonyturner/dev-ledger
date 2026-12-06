@@ -1,4 +1,5 @@
-import { change, LedgerError, readState } from "../../../lib/ledger";
+import { LedgerError } from "../../../lib/domain/errors";
+import { getLedger } from "../../../lib/server/ledger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +18,14 @@ function allowed(request: Request, write = false) {
   }
 }
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   if (!allowed(request)) return Response.json({ error: "Local access only." }, { status: 403, headers });
-  return Response.json(readState(), { headers });
+  try {
+    return Response.json(await (await getLedger()).readState(), { headers });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "The invoice database could not be opened." }, { status: 500, headers });
+  }
 }
 
 export async function POST(request: Request) {
@@ -30,7 +36,7 @@ export async function POST(request: Request) {
     if (raw.length > 10_000) return Response.json({ error: "Request too large." }, { status: 413, headers });
     const input = JSON.parse(raw);
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new LedgerError("Invalid request.");
-    return Response.json(change(input), { headers });
+    return Response.json(await (await getLedger()).execute(input), { headers });
   } catch (error) {
     const invalid = error instanceof LedgerError || error instanceof SyntaxError;
     if (!invalid) console.error(error);
