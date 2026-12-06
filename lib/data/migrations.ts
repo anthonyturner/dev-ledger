@@ -98,6 +98,27 @@ export const migrations: Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'Issued invoices cannot be deleted. Void it instead.'); END;
     `,
   },
+  {
+    id: 4,
+    name: "rent schedule: opening balance, charges, reversals",
+    sql: `
+      ALTER TABLE rent ADD COLUMN kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('opening', 'charge', 'payment'));
+      ALTER TABLE rent ADD COLUMN reversed TEXT;
+      ALTER TABLE rent ADD COLUMN reverse_reason TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS rent_one_opening ON rent(client_id) WHERE kind = 'opening' AND reversed IS NULL;
+      -- Rent entries change only by marking a planned payment paid, or by a one-time reversal.
+      CREATE TRIGGER IF NOT EXISTS rent_update_rules BEFORE UPDATE ON rent
+      WHEN NOT (
+        (OLD.paid = 0 AND NEW.paid = 1 AND OLD.kind = 'payment' AND OLD.reversed IS NULL AND NEW.reversed IS NULL
+          AND NEW.kind = OLD.kind AND NEW.amount = OLD.amount AND NEW.client_id = OLD.client_id AND NEW.note = OLD.note)
+        OR (OLD.reversed IS NULL AND NEW.reversed IS NOT NULL AND NEW.paid = OLD.paid AND NEW.date = OLD.date
+          AND NEW.amount = OLD.amount AND NEW.kind = OLD.kind AND NEW.client_id = OLD.client_id AND NEW.note = OLD.note)
+      )
+      BEGIN SELECT RAISE(ABORT, 'Rent entries cannot be edited. Reverse them instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS rent_no_delete BEFORE DELETE ON rent
+      BEGIN SELECT RAISE(ABORT, 'Rent entries cannot be edited. Reverse them instead.'); END;
+    `,
+  },
 ];
 
 export async function migrate(db: Database, list: Migration[] = migrations): Promise<number[]> {

@@ -6,12 +6,12 @@ import { loadState } from "./queries";
 import { saveClient } from "./commands/client";
 import { createDraft, discardDraft, issueInvoice, voidInvoice } from "./commands/invoice";
 import { updateProfile } from "./commands/profile";
-import { addRent, markRentPaid } from "./commands/rent";
+import { addRent, markRentPaid, reverseRent } from "./commands/rent";
 import { recordSettlement, reverseSettlement } from "./commands/settlement";
 import { saveWork } from "./commands/work";
 
 export const defaultCommands: Command[] = [
-  updateProfile, saveClient, saveWork, createDraft, issueInvoice, discardDraft, voidInvoice, recordSettlement, reverseSettlement, addRent, markRentPaid,
+  updateProfile, saveClient, saveWork, createDraft, issueInvoice, discardDraft, voidInvoice, recordSettlement, reverseSettlement, addRent, markRentPaid, reverseRent,
 ];
 
 /** Application service: routes an action to its command and returns the new state. Open to new commands without edits here. */
@@ -56,6 +56,7 @@ const RAISED = [
   "The history is append-only.",
   "Issued invoices cannot be changed. Void it instead.",
   "Issued invoices cannot be deleted. Void it instead.",
+  "Rent entries cannot be edited. Reverse them instead.",
 ];
 
 function translateConstraint(error: unknown): unknown {
