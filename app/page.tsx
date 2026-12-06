@@ -202,7 +202,6 @@ export default function Page() {
   useEffect(() => {
     setToday(localDate());
     fetch("/api/ledger", { cache: "no-store" }).then(async (response) => {
-      if (response.status === 401) { window.location.assign("/api/auth/signin?callbackUrl=/"); return; }
       if (!response.ok) throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "The invoice database could not be opened.");
       setState(await response.json() as State);
     }).catch((reason: Error) => setError(reason.message));
@@ -248,7 +247,7 @@ export default function Page() {
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon" aria-hidden="true">▥</span><span>Invoice Desk</span></div>
       <nav aria-label="Invoice Desk">{views.map((item) => <button key={item} className={item === view ? "active" : ""} aria-current={item === view ? "page" : undefined} onClick={() => go(item)}>{item}</button>)}</nav>
-      <p className="local-label">Private · owner only · <a href="/api/auth/signout">Sign out</a></p>
+      <p className="local-label">Private · this PC and your Tailscale devices</p>
     </aside>
     <main className={selectedInvoice ? "content printing" : "content"}>
       <header className="heading"><div><h1>{view}</h1><p>{subtitles[view]}</p></div>
