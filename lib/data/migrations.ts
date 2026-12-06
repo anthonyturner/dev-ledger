@@ -50,6 +50,54 @@ export const migrations: Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'This work is already on an invoice.'); END;
     `,
   },
+  {
+    id: 3,
+    name: "corrections: void, reversals, audit log, numbers at issue",
+    sql: `
+      ALTER TABLE invoices ADD COLUMN number TEXT;
+      ALTER TABLE invoices ADD COLUMN voided TEXT;
+      ALTER TABLE invoices ADD COLUMN void_reason TEXT;
+      ALTER TABLE invoices ADD COLUMN void_lines TEXT;
+      UPDATE invoices SET number = 'DL-' || substr(issued, 1, 4) || '-' || printf('%03d', id) WHERE issued IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS invoices_number ON invoices(number) WHERE number IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS reversals (
+        id INTEGER PRIMARY KEY, settlement_id INTEGER NOT NULL UNIQUE REFERENCES settlements(id),
+        date TEXT NOT NULL, reason TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL);
+      -- Only payments and credits that have not been reversed count toward the balance.
+      DROP TRIGGER IF EXISTS settlements_no_overpay;
+      CREATE TRIGGER settlements_no_overpay BEFORE INSERT ON settlements
+      WHEN NEW.amount > (SELECT total FROM invoices WHERE id = NEW.invoice_id)
+        - COALESCE((SELECT SUM(s.amount) FROM settlements s WHERE s.invoice_id = NEW.invoice_id
+            AND NOT EXISTS (SELECT 1 FROM reversals r WHERE r.settlement_id = s.id)), 0)
+      BEGIN SELECT RAISE(ABORT, 'The amount exceeds the invoice balance.'); END;
+      CREATE TRIGGER IF NOT EXISTS settlements_not_on_void BEFORE INSERT ON settlements
+      WHEN (SELECT voided FROM invoices WHERE id = NEW.invoice_id) IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'This invoice is void.'); END;
+      -- Recorded money is never edited or deleted; corrections are reversals.
+      CREATE TRIGGER IF NOT EXISTS settlements_immutable_update BEFORE UPDATE ON settlements
+      BEGIN SELECT RAISE(ABORT, 'Payments and credits cannot be edited. Reverse them instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS settlements_immutable_delete BEFORE DELETE ON settlements
+      BEGIN SELECT RAISE(ABORT, 'Payments and credits cannot be edited. Reverse them instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS reversals_immutable_update BEFORE UPDATE ON reversals
+      BEGIN SELECT RAISE(ABORT, 'Reversals are permanent.'); END;
+      CREATE TRIGGER IF NOT EXISTS reversals_immutable_delete BEFORE DELETE ON reversals
+      BEGIN SELECT RAISE(ABORT, 'Reversals are permanent.'); END;
+      CREATE TRIGGER IF NOT EXISTS audit_log_append_only_update BEFORE UPDATE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'The history is append-only.'); END;
+      CREATE TRIGGER IF NOT EXISTS audit_log_append_only_delete BEFORE DELETE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'The history is append-only.'); END;
+      -- Issued invoices keep their totals, dates and number; only voiding may change them afterwards.
+      CREATE TRIGGER IF NOT EXISTS invoices_issued_locked BEFORE UPDATE ON invoices
+      WHEN OLD.issued IS NOT NULL AND (NEW.total IS NOT OLD.total OR NEW.number IS NOT OLD.number OR NEW.issued IS NOT OLD.issued
+        OR NEW.start IS NOT OLD.start OR NEW.end IS NOT OLD.end OR NEW.client_id IS NOT OLD.client_id OR OLD.voided IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'Issued invoices cannot be changed. Void it instead.'); END;
+      CREATE TRIGGER IF NOT EXISTS invoices_issued_no_delete BEFORE DELETE ON invoices
+      WHEN OLD.issued IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'Issued invoices cannot be deleted. Void it instead.'); END;
+    `,
+  },
 ];
 
 export async function migrate(db: Database, list: Migration[] = migrations): Promise<number[]> {
