@@ -9,9 +9,10 @@ import { updateProfile } from "./commands/profile";
 import { addRent, markRentPaid, reverseRent } from "./commands/rent";
 import { recordSettlement, reverseSettlement } from "./commands/settlement";
 import { saveWork } from "./commands/work";
+import { addJobType, removeJobType } from "./commands/job-type";
 
 export const defaultCommands: Command[] = [
-  updateProfile, saveClient, saveWork, createDraft, issueInvoice, discardDraft, voidInvoice, recordSettlement, reverseSettlement, addRent, markRentPaid, reverseRent,
+  updateProfile, saveClient, saveWork, createDraft, issueInvoice, discardDraft, voidInvoice, recordSettlement, reverseSettlement, addRent, markRentPaid, reverseRent, addJobType, removeJobType,
 ];
 
 /** Application service: routes an action to its command and returns the new state. Open to new commands without edits here. */

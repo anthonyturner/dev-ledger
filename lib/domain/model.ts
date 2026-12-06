@@ -1,14 +1,15 @@
+import type { JobType } from "./job-types";
 import type { RentLine } from "./rent";
 
 export type Client = { id: number; name: string; email: string; rate: number };
-export type Work = { id: number; client_id: number; date: string; description: string; minutes: number; rate: number; amount: number; invoice_id: number | null };
+export type Work = { id: number; client_id: number; date: string; job_type: string; description: string; minutes: number; rate: number; amount: number; invoice_id: number | null };
 export type Invoice = { id: number; client_id: number; client_name: string; client_email: string; seller_name: string; seller_email: string; start: string; end: string; due: string; issued: string | null; total: number; settled: number;
   number: string | null; voided: string | null; void_reason: string | null; void_lines?: string | null };
 export type Settlement = { id: number; invoice_id: number; date: string; kind: string; amount: number; note: string; reversed_date: string | null; reversed_reason: string | null };
 export type AuditEntry = { id: number; at: string; action: string; detail: string };
 export type Rent = { id: number; client_id: number; date: string; amount: number; note: string; paid: number; kind: "opening" | "charge" | "payment"; reversed: string | null; reverse_reason: string | null };
 export type Profile = { name: string; email: string };
-export type State = { clients: Client[]; work: Work[]; invoices: Invoice[]; settlements: Settlement[]; rent: Rent[]; rentSchedule: RentLine[]; profile: Profile; audit: AuditEntry[] };
+export type State = { clients: Client[]; work: Work[]; invoices: Invoice[]; settlements: Settlement[]; rent: Rent[]; rentSchedule: RentLine[]; jobTypes: JobType[]; profile: Profile; audit: AuditEntry[] };
 
 /** Numbers are assigned when an invoice is issued, so discarded drafts leave no gaps. */
 export const invoiceLabel = (invoice: Pick<Invoice, "id" | "number">) => invoice.number ?? "Draft " + invoice.id;

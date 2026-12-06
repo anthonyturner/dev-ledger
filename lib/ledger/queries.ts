@@ -1,4 +1,5 @@
 import type { Tx } from "../data/database";
+import type { JobType } from "../domain/job-types";
 import type { AuditEntry, Client, Invoice, Profile, Rent, Settlement, State, Work } from "../domain/model";
 import { buildSchedule, type RentSource } from "../domain/rent";
 
@@ -47,6 +48,7 @@ export async function loadState(tx: Tx): Promise<State> {
     ),
     rent,
     rentSchedule: await loadRentSchedule(tx, rent),
+    jobTypes: await tx.all<JobType>("SELECT id, name FROM job_types ORDER BY name COLLATE NOCASE, id"),
     profile: (await tx.get<Profile>("SELECT name, email FROM profile WHERE id = 1")) ?? { name: "", email: "" },
     audit: await tx.all<AuditEntry>("SELECT * FROM audit_log ORDER BY id DESC LIMIT 100"),
   };
