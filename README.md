@@ -10,15 +10,15 @@ A private work log, invoicing, payment and credit tracker, and rent schedule for
 - Records live in `data/dev-ledger.db` by default. To back up the database, stop the app and copy the data directory, including any SQLite sidecar files.
 - `DATABASE_URL` selects another SQLite file, e.g. `file:C:/Users/<you>/DevLedger/dev-ledger.db`. Migrations run automatically on first request.
 
-## Hosting
+## Running it day to day
 
-See [DEPLOY.md](DEPLOY.md) for Turso, the GitHub OAuth app, Vercel, installing on phone and Windows, backups, and the access checks required before real records.
+See [SETUP.md](SETUP.md) to run Dev Ledger on your Windows PC: start at sign-in, daily backups, private access from your phone through Tailscale, installing it as an app, and the access checks required before real records.
 
 ## Development
 
 - `npm test` runs the ledger tests against a throwaway database, including the worked example ($480 − $100 vehicle − $200 rent = $180).
 - `npm run typecheck` and `npm run build` must pass; CI runs all three on every pull request.
-- `npm run db:check`, `npm run db:backup`, `npm run db:restore -- <file>` manage the database named in `.env.local`.
+- `npm run db:check`, `npm run db:backup -- [dir] [--keep N]`, `npm run db:restore -- <file>` manage the database named in `.env.local`.
 
 ## Code layout
 
