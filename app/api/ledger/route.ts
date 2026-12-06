@@ -11,7 +11,7 @@ function deny(decision: { status: number; error: string }) {
 }
 
 export async function GET(request: Request) {
-  const access = await checkAccess(request, false);
+  const access = checkAccess(request, false);
   if (!access.allowed) return deny(access);
   try {
     return Response.json(await (await getLedger()).readState(), { headers });
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const access = await checkAccess(request, true);
+  const access = checkAccess(request, true);
   if (!access.allowed) return deny(access);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return Response.json({ error: "Expected a JSON request." }, { status: 415, headers });
   try {
