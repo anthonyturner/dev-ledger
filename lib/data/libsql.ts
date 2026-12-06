@@ -20,8 +20,8 @@ class LibsqlTx implements Tx {
 }
 
 /**
- * libSQL adapter. Works with a local file (`file:data/dev-ledger.db`) and with a
- * hosted Turso database (`libsql://…` plus an auth token). Writes in this process
+ * libSQL adapter over a local SQLite file (`file:data/dev-ledger.db`). The same code also
+ * accepts a libsql:// URL if hosting is ever wanted. Writes in this process
  * are queued so two requests never hold a write transaction at once.
  */
 export class LibsqlDatabase implements Database {
