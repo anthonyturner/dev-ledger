@@ -68,7 +68,7 @@ Nothing is stored offline on your devices. When the PC is off or asleep, the app
 With Dev Ledger running, open a terminal on the PC:
 
 ```powershell
-node scripts/verify-access.mjs https://<pc-name>.<tailnet>.ts.net
+npm run verify -- https://<pc-name>.<tailnet>.ts.net    # or just `npm run verify` in this-PC-only mode
 ```
 
 Every line must say PASS. The script checks that:

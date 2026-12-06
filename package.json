@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "db:check": "node --env-file-if-exists=.env.local scripts/db.mjs check",
     "db:backup": "node --env-file-if-exists=.env.local scripts/db.mjs backup",
-    "db:restore": "node --env-file-if-exists=.env.local scripts/db.mjs restore"
+    "db:restore": "node --env-file-if-exists=.env.local scripts/db.mjs restore",
+    "verify": "node --env-file-if-exists=.env.local scripts/verify-access.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
