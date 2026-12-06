@@ -1,25 +1,18 @@
 import { LedgerError } from "../../../lib/domain/errors";
 import { getLedger } from "../../../lib/server/ledger";
+import { checkAccess } from "../../../lib/server/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const loopback = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const headers = { "Cache-Control": "no-store" };
 
-function allowed(request: Request, write = false) {
-  try {
-    const host = request.headers.get("host");
-    if (!host || !loopback.has(new URL("http://" + host).hostname)) return false;
-    if (!write) return true;
-    const origin = request.headers.get("origin");
-    return Boolean(origin && new URL(origin).host === host);
-  } catch {
-    return false;
-  }
+function deny(decision: { status: number; error: string }) {
+  return Response.json({ error: decision.error }, { status: decision.status, headers });
 }
 
 export async function GET(request: Request) {
-  if (!allowed(request)) return Response.json({ error: "Local access only." }, { status: 403, headers });
+  const access = checkAccess(request, false);
+  if (!access.allowed) return deny(access);
   try {
     return Response.json(await (await getLedger()).readState(), { headers });
   } catch (error) {
@@ -29,7 +22,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!allowed(request, true)) return Response.json({ error: "Local access only." }, { status: 403, headers });
+  const access = checkAccess(request, true);
+  if (!access.allowed) return deny(access);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return Response.json({ error: "Expected a JSON request." }, { status: 415, headers });
   try {
     const raw = await request.text();
