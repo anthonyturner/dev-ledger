@@ -52,3 +52,6 @@ next-env.d.ts
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Database backups contain financial records
+/backups/
