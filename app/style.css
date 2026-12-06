@@ -84,3 +84,8 @@ th { font-size: .9rem; color: var(--muted); }
   @page { margin: .65in; }
 }
 
+
+.reversed dt, .reversed dd { color: #6b7280; }
+.reversed s { text-decoration-thickness: 1px; }
+.void-note { color: #b91c1c; font-weight: 600; }
+code { font-size: 12px; word-break: break-all; }

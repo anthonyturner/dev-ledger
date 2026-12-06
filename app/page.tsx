@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { kinds, money, number, status, type Client, type Invoice, type State, type Work } from "../lib/model";
+import { balanceOf, invoiceLabel, kinds, money, status, type Client, type Invoice, type Settlement, type State, type Work } from "../lib/model";
 
 function localDate(value = new Date()) {
   const pad = (part: number) => String(part).padStart(2, "0");
@@ -49,8 +49,8 @@ function exportInvoices(state: State, today: string) {
   const columns = ["Invoice", "Client", "From", "Through", "Issued", "Due", "Status", "Total USD", "Payments USD", "Rent credits USD", "Vehicle credits USD", "Other credits USD", "Balance USD"];
   const usd = (cents: number) => (cents / 100).toFixed(2);
   const rows = state.invoices.map((invoice) => {
-    const subtotal = (kind: string) => state.settlements.filter((item) => item.invoice_id === invoice.id && item.kind === kind).reduce((sum, item) => sum + item.amount, 0);
-    return [number(invoice.id), invoice.client_name, invoice.start, invoice.end, invoice.issued, invoice.due, status(invoice, today), usd(invoice.total), ...Object.keys(kinds).map((kind) => usd(subtotal(kind))), usd(invoice.total - invoice.settled)];
+    const subtotal = (kind: string) => state.settlements.filter((item) => item.invoice_id === invoice.id && item.kind === kind && !item.reversed_date).reduce((sum, item) => sum + item.amount, 0);
+    return [invoiceLabel(invoice), invoice.client_name, invoice.start, invoice.end, invoice.issued, invoice.due, status(invoice, today), usd(invoice.total), ...Object.keys(kinds).map((kind) => usd(subtotal(kind))), usd(balanceOf(invoice))];
   });
   const url = URL.createObjectURL(new Blob([[columns, ...rows].map((row) => row.map(csv).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
@@ -132,11 +132,39 @@ function InvoiceForm({ state, today, act, close }: { state: State; today: string
   </form>;
 }
 
+function Receipt({ item, canReverse, reverse }: { item: Settlement; canReverse: boolean; reverse: () => void }) {
+  return <div className={item.reversed_date ? "reversed" : undefined}>
+    <dt>{kinds[item.kind]} · {item.date}{item.note && <small>{item.note}</small>}
+      {item.reversed_date && <small>Reversed {item.reversed_date}: {item.reversed_reason}</small>}
+      {canReverse && <button type="button" className="text-button detail-tools" onClick={reverse}>Reverse</button>}</dt>
+    <dd>{item.reversed_date ? <s>−{money(item.amount)}</s> : "−" + money(item.amount)}</dd>
+  </div>;
+}
+
+function CorrectionForm({ title, today, disabled, submit, cancel }: { title: string; today: string; disabled?: boolean; submit: (event: FormEvent<HTMLFormElement>) => void; cancel: () => void }) {
+  return <form className="editor detail-tools" onSubmit={submit}>
+    <h2>{title}</h2>
+    {!disabled && <div className="fields">
+      <Field label="Date"><input name="date" type="date" defaultValue={today} required /></Field>
+      <Field label="Reason (kept in the history)"><input name="reason" maxLength={500} required /></Field>
+    </div>}
+    <div className="actions">{!disabled && <button type="submit" className="warning">Confirm</button>}<button type="button" className="secondary" onClick={cancel}>Cancel</button></div>
+  </form>;
+}
+
 function InvoiceDetail({ state, invoice, today, act, close }: { state: State; invoice: Invoice; today: string; act: Act; close: () => void }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [voiding, setVoiding] = useState(false);
+  const [reversing, setReversing] = useState<number | null>(null);
   const items = state.work.filter((item) => item.invoice_id === invoice.id).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const receipts = state.settlements.filter((item) => item.invoice_id === invoice.id);
-  const balance = invoice.total - invoice.settled;
+  const balance = balanceOf(invoice);
+  async function correct(event: FormEvent<HTMLFormElement>, data: Record<string, unknown>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    if (await act({ ...data, date: form.get("date"), reason: form.get("reason") })) { setVoiding(false); setReversing(null); }
+  }
+  const voidLines: Work[] = invoice.voided && invoice.void_lines ? JSON.parse(invoice.void_lines) : [];
   async function settle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const target = event.currentTarget;
@@ -150,22 +178,25 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
       {!invoice.issued && <button onClick={() => act({ type: "issue", id: invoice.id, date: today })}>Mark issued</button>}
       {!invoice.issued && !confirmDiscard && <button className="secondary" onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
       {confirmDiscard && !invoice.issued && <button className="warning" onClick={async () => { if (await act({ type: "discard", id: invoice.id })) close(); }}>Confirm discard</button>}
+      {invoice.issued && !invoice.voided && !voiding && <button className="secondary" onClick={() => setVoiding(true)}>Void invoice</button>}
     </div>
+    {voiding && <CorrectionForm title={invoice.settled ? "Reverse this invoice's payments and credits before voiding it." : "Void " + invoiceLabel(invoice)} today={today} disabled={invoice.settled > 0} submit={(event) => correct(event, { type: "void", id: invoice.id })} cancel={() => setVoiding(false)} />}
     <article className="invoice-document">
       <div className="invoice-head">
-        <div><p className="overline">{invoice.issued ? "Invoice" : "Draft invoice"}</p><h2>{number(invoice.id)}</h2><p>{invoice.seller_name}<br />{invoice.seller_email}</p></div>
+        <div><p className="overline">{invoice.voided ? "Void invoice" : invoice.issued ? "Invoice" : "Draft invoice"}</p><h2>{invoiceLabel(invoice)}</h2>{invoice.voided && <p className="void-note">Void since {invoice.voided}: {invoice.void_reason}</p>}<p>{invoice.seller_name}<br />{invoice.seller_email}</p></div>
         <div><strong>Bill to</strong><p>{invoice.client_name}<br />{invoice.client_email}</p><p>{invoice.issued && <>Issued {invoice.issued}<br /></>}Due {invoice.due}</p></div>
       </div>
       <p className="period">Work from {invoice.start} to {invoice.end}</p>
       <div className="table-scroll"><table><thead><tr><th>Date</th><th>Description</th><th>Billing</th><th className="right">Amount</th></tr></thead><tbody>
-        {items.map((item) => <tr key={item.id}><td>{item.date}</td><td>{item.description}</td><td>{item.minutes ? item.minutes + " min at " + money(item.rate) + "/h" : "Fixed fee"}</td><td className="right">{money(item.amount)}</td></tr>)}
+        {(invoice.voided ? voidLines : items).map((item) => <tr key={item.id}><td>{item.date}</td><td>{item.description}</td><td>{item.minutes ? item.minutes + " min at " + money(item.rate) + "/h" : "Fixed fee"}</td><td className="right">{money(item.amount)}</td></tr>)}
       </tbody></table></div>
       <dl className="totals"><div><dt>Invoice total</dt><dd>{money(invoice.total)}</dd></div>
-        {receipts.map((item) => <div key={item.id}><dt>{kinds[item.kind]} · {item.date}{item.note && <small>{item.note}</small>}</dt><dd>−{money(item.amount)}</dd></div>)}
+        {receipts.map((item) => <Receipt key={item.id} item={item} canReverse={!invoice.voided && !item.reversed_date && reversing === null} reverse={() => setReversing(item.id)} />)}
         <div className="balance"><dt>Balance due</dt><dd>{money(balance)}</dd></div>
       </dl>
     </article>
-    {invoice.issued && balance > 0 && <form className="editor detail-tools" onSubmit={settle}>
+    {reversing !== null && <CorrectionForm title="Reverse this payment or credit" today={today} submit={(event) => correct(event, { type: "reverse", id: reversing })} cancel={() => setReversing(null)} />}
+    {invoice.issued && !invoice.voided && balance > 0 && <form className="editor detail-tools" onSubmit={settle}>
       <h2>Record payment or credit</h2>
       <div className="fields">
         <Field label="Type"><select name="kind">{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
@@ -178,7 +209,7 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
   </>;
 }
 
-const views = ["Overview", "Work log", "Invoices", "Clients", "Rent payments", "Settings"] as const;
+const views = ["Overview", "Work log", "Invoices", "Clients", "Rent payments", "History", "Settings"] as const;
 type View = typeof views[number];
 const subtitles: Record<View, string> = {
   Overview: "Track your hours, invoices, and outstanding balances.",
@@ -186,6 +217,7 @@ const subtitles: Record<View, string> = {
   Invoices: "Bill by the day, week, or month and track what’s settled.",
   Clients: "Save billing details and default hourly rates.",
   "Rent payments": "Track rent you pay and amounts you’ve scheduled.",
+  History: "Every change, in order. Nothing here can be edited or deleted.",
   Settings: "Manage the details printed on new invoices.",
 };
 
@@ -227,7 +259,7 @@ export default function Page() {
     setView(next); setSelected(null); setCreating(false); setClientEdit(null); setWorkEdit(null); setError("");
   }
   function open(invoice: Invoice) { go("Invoices"); setSelected(invoice.id); }
-  const outstanding = state?.invoices.filter((item) => item.issued).reduce((sum, item) => sum + item.total - item.settled, 0) ?? 0;
+  const outstanding = state?.invoices.filter((item) => item.issued).reduce((sum, item) => sum + balanceOf(item), 0) ?? 0;
   const unbilled = state?.work.filter((item) => !item.invoice_id).reduce((sum, item) => sum + item.amount, 0) ?? 0;
   const selectedInvoice = state?.invoices.find((item) => item.id === selected);
   const clientName = (id: number) => state?.clients.find((item) => item.id === id)?.name ?? "";
@@ -268,7 +300,7 @@ export default function Page() {
             <article><span>Planned rent payments</span><strong>{money(state.rent.filter((item) => !item.paid).reduce((sum, item) => sum + item.amount, 0))}</strong></article>
           </div>
           {!state.profile.name && <section className="setup"><div><h2>Set up your billing details</h2><p>Add the name you want clients to see on invoices.</p></div><button onClick={() => go("Settings")}>Open settings</button></section>}
-          <section className="panel"><h2>Recent invoices</h2>{state.invoices.length ? <div className="record-list">{state.invoices.slice(0, 5).map((item) => <button key={item.id} className="record" onClick={() => open(item)}><span><strong>{item.client_name}</strong><small>{number(item.id)} · {status(item, today)}</small></span><strong>{money(item.total - item.settled)}</strong></button>)}</div> : <Empty>Invoices will appear here once you create one.</Empty>}</section>
+          <section className="panel"><h2>Recent invoices</h2>{state.invoices.length ? <div className="record-list">{state.invoices.slice(0, 5).map((item) => <button key={item.id} className="record" onClick={() => open(item)}><span><strong>{item.client_name}</strong><small>{invoiceLabel(item)} · {status(item, today)}</small></span><strong>{money(balanceOf(item))}</strong></button>)}</div> : <Empty>Invoices will appear here once you create one.</Empty>}</section>
         </>}
         {view === "Clients" && <>
           {clientEdit && <ClientForm key={clientEdit === "new" ? "new" : clientEdit.id} client={clientEdit === "new" ? undefined : clientEdit} act={act} close={() => setClientEdit(null)} />}
@@ -277,12 +309,12 @@ export default function Page() {
         {view === "Work log" && <>
           {workEdit && <WorkForm key={workEdit === "new" ? "new" : workEdit.id} entry={workEdit === "new" ? undefined : workEdit} clients={state.clients} today={today} act={act} close={() => setWorkEdit(null)} />}
           <section className="panel"><h2>Work entries</h2>{state.work.length ? <div className="table-scroll"><table><thead><tr><th>Date</th><th>Work</th><th>Billing</th><th className="right">Amount</th><th>Invoice</th></tr></thead><tbody>{state.work.map((item) => <tr key={item.id}>
-            <td>{item.date}</td><td>{item.description}<small>{clientName(item.client_id)}</small></td><td>{item.minutes ? item.minutes + " min · " + money(item.rate) + "/h" : "Fixed fee"}</td><td className="right">{money(item.amount)}</td><td>{item.invoice_id ? number(item.invoice_id) : <button className="text-button" onClick={() => setWorkEdit(item)}>Edit</button>}</td>
+            <td>{item.date}</td><td>{item.description}<small>{clientName(item.client_id)}</small></td><td>{item.minutes ? item.minutes + " min · " + money(item.rate) + "/h" : "Fixed fee"}</td><td className="right">{money(item.amount)}</td><td>{item.invoice_id ? invoiceLabel(state.invoices.find((invoice) => invoice.id === item.invoice_id) ?? { id: item.invoice_id, number: null }) : <button className="text-button" onClick={() => setWorkEdit(item)}>Edit</button>}</td>
           </tr>)}</tbody></table></div> : <Empty>{state.clients.length ? "No work logged yet." : "Add a client before you log work."}</Empty>}</section>
         </>}
         {view === "Invoices" && (selectedInvoice ? <InvoiceDetail key={selectedInvoice.id} state={state} invoice={selectedInvoice} today={today} act={act} close={() => setSelected(null)} /> : <>
           {creating && <InvoiceForm state={state} today={today} act={act} close={() => setCreating(false)} />}
-          <section className="panel"><h2>All invoices</h2>{state.invoices.length ? <div className="record-list">{state.invoices.map((item) => <button className="record" key={item.id} onClick={() => open(item)}><span><strong>{number(item.id)} · {item.client_name}</strong><small>Due {item.due}</small></span><span><small>{status(item, today)}</small><strong>{money(item.total - item.settled)}</strong></span></button>)}</div> : <Empty>Log work, then create your first invoice.</Empty>}</section>
+          <section className="panel"><h2>All invoices</h2>{state.invoices.length ? <div className="record-list">{state.invoices.map((item) => <button className="record" key={item.id} onClick={() => open(item)}><span><strong>{invoiceLabel(item)} · {item.client_name}</strong><small>Due {item.due}</small></span><span><small>{status(item, today)}</small><strong>{money(balanceOf(item))}</strong></span></button>)}</div> : <Empty>Log work, then create your first invoice.</Empty>}</section>
         </>)}
         {view === "Rent payments" && <>
           {state.clients.length > 0 && <form className="editor" onSubmit={addRent}><h2>Add rent payment</h2><div className="fields">
@@ -294,6 +326,7 @@ export default function Page() {
           </div><button type="submit">Save payment</button></form>}
           <section className="panel"><h2>Rent history</h2>{state.rent.length ? <div className="table-scroll"><table><thead><tr><th>Date</th><th>Paid to</th><th className="right">Amount</th><th>Status</th></tr></thead><tbody>{state.rent.map((item) => <tr key={item.id}><td>{item.date}</td><td>{clientName(item.client_id)}<small>{item.note}</small></td><td className="right">{money(item.amount)}</td><td>{item.paid ? "Paid" : <form className="rent-confirm" onSubmit={(event) => { event.preventDefault(); void act({ type: "rent-paid", id: item.id, date: new FormData(event.currentTarget).get("date") }); }}><input type="date" name="date" aria-label="Actual payment date" defaultValue={today} required /><button className="text-button">Mark paid</button></form>}</td></tr>)}</tbody></table></div> : <Empty>{state.clients.length ? "No rent payments recorded." : "Add the recipient under Clients to start tracking rent."}</Empty>}</section>
         </>}
+        {view === "History" && <section className="panel"><h2>Change history</h2>{state.audit.length ? <div className="table-scroll"><table><thead><tr><th>When (UTC)</th><th>Action</th><th>Details</th></tr></thead><tbody>{state.audit.map((item) => <tr key={item.id}><td>{item.at.slice(0, 16).replace("T", " ")}</td><td>{item.action}</td><td><code>{item.detail}</code></td></tr>)}</tbody></table></div> : <Empty>Changes will be listed here.</Empty>}</section>}
         {view === "Settings" && <form className="editor" onSubmit={saveProfile}><h2>Sender details</h2><div className="fields">
           <Field label="Billing name"><input name="name" defaultValue={state.profile.name} maxLength={500} required /></Field>
           <Field label="Billing email"><input name="email" type="email" defaultValue={state.profile.email} maxLength={500} /></Field>
