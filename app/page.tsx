@@ -5,7 +5,8 @@ import { Amount, ClientSelect, Empty, Field, cents, type Act } from "./component
 import { RentSchedule } from "./rent-schedule";
 import { totals as rentTotals } from "../lib/domain/rent";
 import { periodRange, type PeriodMode } from "../lib/domain/period";
-import { balanceOf, invoiceLabel, kinds, money, status, type Client, type Invoice, type Settlement, type State, type Work } from "../lib/model";
+import { BUILT_IN_JOB_TYPES, balanceOf, invoiceLabel, kinds, money, status, workLabel, type Client, type Invoice, type JobType, type Settlement, type State, type Work } from "../lib/model";
+import { JobTypeSettings } from "./job-types";
 
 function localDate(value = new Date()) {
   const pad = (part: number) => String(part).padStart(2, "0");
@@ -51,14 +52,19 @@ function ClientForm({ client, act, close }: { client?: Client; act: Act; close: 
   </form>;
 }
 
-function WorkForm({ entry, clients, today, act, close }: { entry?: Work; clients: Client[]; today: string; act: Act; close: () => void }) {
+const NEW_JOB_TYPE = "__new__";
+
+function WorkForm({ entry, clients, jobTypes, today, act, close }: { entry?: Work; clients: Client[]; jobTypes: JobType[]; today: string; act: Act; close: () => void }) {
+  const [jobType, setJobType] = useState(entry?.job_type ?? "");
+  const known = [...BUILT_IN_JOB_TYPES, ...jobTypes.map((item) => item.name)];
   const [client, setClient] = useState(entry ? String(entry.client_id) : clients.length === 1 ? String(clients[0].id) : "");
   const [fixed, setFixed] = useState(Boolean(entry && entry.minutes === 0));
   const [rate, setRate] = useState(entry?.rate ?? clients.find((item) => String(item.id) === client)?.rate);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (await act({ type: "work", id: entry?.id, client: Number(client), date: form.get("date"), description: form.get("description"), fixed, minutes: Math.round(Number(form.get("hours")) * 60), rate: cents(form, "rate"), amount: cents(form, "amount") })) close();
+    const chosen = jobType === NEW_JOB_TYPE ? form.get("newJobType") : jobType;
+    if (await act({ type: "work", id: entry?.id, client: Number(client), date: form.get("date"), jobType: chosen, description: form.get("description"), fixed, minutes: Math.round(Number(form.get("hours")) * 60), rate: cents(form, "rate"), amount: cents(form, "amount") })) close();
   }
   return <form className="editor" onSubmit={submit}>
     <h2>{entry ? "Edit work" : "Log work"}</h2>
@@ -66,7 +72,15 @@ function WorkForm({ entry, clients, today, act, close }: { entry?: Work; clients
       <Field label="Client"><ClientSelect clients={clients} value={client} onChange={(value) => { setClient(value); setRate(clients.find((item) => String(item.id) === value)?.rate); }} /></Field>
       <Field label="Work date"><input name="date" type="date" defaultValue={entry?.date ?? today} required /></Field>
       <Field label="Billing method"><select value={fixed ? "fixed" : "hourly"} onChange={(event) => setFixed(event.target.value === "fixed")}><option value="hourly">Hourly</option><option value="fixed">Fixed fee</option></select></Field>
-      <Field label="Description"><input name="description" defaultValue={entry?.description} maxLength={500} required /></Field>
+      <Field label="Job type"><select value={jobType} onChange={(event) => setJobType(event.target.value)}>
+        <option value="">No job type</option>
+        <optgroup label="Built-in">{BUILT_IN_JOB_TYPES.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>
+        {jobTypes.length > 0 && <optgroup label="Your job types">{jobTypes.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</optgroup>}
+        {entry?.job_type && !known.includes(entry.job_type) && <option value={entry.job_type}>{entry.job_type}</option>}
+        <option value={NEW_JOB_TYPE}>New job type…</option>
+      </select></Field>
+      {jobType === NEW_JOB_TYPE && <Field label="New job type name"><input name="newJobType" maxLength={80} required autoFocus /></Field>}
+      <Field label={jobType ? "Description (optional)" : "Description"}><input name="description" defaultValue={entry?.description} maxLength={500} required={!jobType} placeholder={jobType ? "Details, if you want them on the invoice" : undefined} /></Field>
       {fixed ? <Field label="Fixed fee (USD)"><Amount name="amount" initial={entry?.minutes === 0 ? entry.amount : undefined} /></Field> : <>
         <Field label="Hours worked"><input name="hours" type="number" min="0.02" max="24" step="0.01" inputMode="decimal" defaultValue={entry?.minutes ? hours(entry.minutes) : undefined} required /></Field>
         <Field label="Hourly rate (USD)"><Amount key={client} name="rate" initial={rate} /></Field>
@@ -167,7 +181,7 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
       </div>
       <p className="period">Work from {invoice.start} to {invoice.end}</p>
       <div className="table-scroll"><table><thead><tr><th>Date</th><th>Description</th><th className="right">Hours</th><th className="right">Rate</th><th className="right">Amount</th></tr></thead><tbody>
-        {(invoice.voided ? voidLines : items).map((item) => <tr key={item.id}><td>{item.date}</td><td>{item.description}</td><td className="right">{item.minutes ? hours(item.minutes) : "Fixed fee"}</td><td className="right">{item.minutes ? money(item.rate) : ""}</td><td className="right">{money(item.amount)}</td></tr>)}
+        {(invoice.voided ? voidLines : items).map((item) => <tr key={item.id}><td>{item.date}</td><td>{workLabel(item)}</td><td className="right">{item.minutes ? hours(item.minutes) : "Fixed fee"}</td><td className="right">{item.minutes ? money(item.rate) : ""}</td><td className="right">{money(item.amount)}</td></tr>)}
       </tbody></table></div>
       <dl className="totals"><div><dt>Invoice total</dt><dd>{money(invoice.total)}</dd></div>
         {receipts.map((item) => <Receipt key={item.id} item={item} canReverse={!invoice.voided && !item.reversed_date && reversing === null} reverse={() => setReversing(item.id)} />)}
@@ -280,9 +294,9 @@ export default function Page() {
           <section className="panel"><h2>Clients</h2>{state.clients.length ? <div className="record-list">{state.clients.map((item) => <button className="record" key={item.id} onClick={() => setClientEdit(item)}><span><strong>{item.name}</strong>{item.email && <small>{item.email}</small>}</span><span>{money(item.rate)}/h · Edit</span></button>)}</div> : <Empty>Add a client to start tracking work.</Empty>}</section>
         </>}
         {view === "Work log" && <>
-          {workEdit && <WorkForm key={workEdit === "new" ? "new" : workEdit.id} entry={workEdit === "new" ? undefined : workEdit} clients={state.clients} today={today} act={act} close={() => setWorkEdit(null)} />}
-          <section className="panel"><h2>Work entries</h2>{state.work.length ? <div className="table-scroll"><table><thead><tr><th>Date</th><th>Work</th><th className="right">Hours · rate</th><th className="right">Amount</th><th>Invoice</th></tr></thead><tbody>{state.work.map((item) => <tr key={item.id}>
-            <td>{item.date}</td><td>{item.description}<small>{clientName(item.client_id)}</small></td><td className="right">{item.minutes ? hours(item.minutes) + " h · " + money(item.rate) : "Fixed fee"}</td><td className="right">{money(item.amount)}</td><td>{item.invoice_id ? invoiceLabel(state.invoices.find((invoice) => invoice.id === item.invoice_id) ?? { id: item.invoice_id, number: null }) : <button className="text-button" onClick={() => setWorkEdit(item)}>Edit</button>}</td>
+          {workEdit && <WorkForm key={workEdit === "new" ? "new" : workEdit.id} entry={workEdit === "new" ? undefined : workEdit} clients={state.clients} jobTypes={state.jobTypes} today={today} act={act} close={() => setWorkEdit(null)} />}
+          <section className="panel"><h2>Work entries</h2>{state.work.length ? <div className="table-scroll"><table className="work-table"><thead><tr><th>Date</th><th>Work</th><th className="right">Hours · rate</th><th className="right">Amount</th><th>Invoice</th></tr></thead><tbody>{state.work.map((item) => <tr key={item.id}>
+            <td className="work-date">{item.date}</td><td className="work-what">{item.job_type && <span className="job-tag">{item.job_type}</span>}{item.description && <span className="work-description">{item.description}</span>}<small>{clientName(item.client_id)}</small></td><td className="right work-time">{item.minutes ? hours(item.minutes) + " h · " + money(item.rate) : "Fixed fee"}</td><td className="right work-amount">{money(item.amount)}</td><td className="work-action">{item.invoice_id ? invoiceLabel(state.invoices.find((invoice) => invoice.id === item.invoice_id) ?? { id: item.invoice_id, number: null }) : <button className="text-button" onClick={() => setWorkEdit(item)}>Edit</button>}</td>
           </tr>)}</tbody></table></div> : <Empty>{state.clients.length ? "No work logged yet." : "Add a client before you log work."}</Empty>}</section>
         </>}
         {view === "Invoices" && (selectedInvoice ? <InvoiceDetail key={selectedInvoice.id} state={state} invoice={selectedInvoice} today={today} act={act} close={() => setSelected(null)} /> : <>
@@ -295,6 +309,7 @@ export default function Page() {
           <Field label="Billing name"><input name="name" defaultValue={state.profile.name} maxLength={500} required /></Field>
           <Field label="Billing email"><input name="email" type="email" defaultValue={state.profile.email} maxLength={500} /></Field>
         </div><button type="submit">Save settings</button></form>}
+        {view === "Settings" && <JobTypeSettings jobTypes={state.jobTypes} act={act} />}
       </fieldset>}
     </main>
   </div>;

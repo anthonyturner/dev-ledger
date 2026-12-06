@@ -1,7 +1,7 @@
 import type { Database, SqlValue, Tx } from "../data/database";
 
 /** Tables in restore order (parents before children). */
-export const TABLES = ["profile", "clients", "invoices", "work", "settlements", "reversals", "rent", "audit_log"] as const;
+export const TABLES = ["profile", "clients", "invoices", "work", "settlements", "reversals", "rent", "job_types", "audit_log"] as const;
 export type TableName = (typeof TABLES)[number];
 export type Snapshot = { format: "dev-ledger-backup"; version: 1; schema: number; createdAt: string; tables: Record<TableName, Record<string, SqlValue>[]> };
 

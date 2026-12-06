@@ -119,6 +119,15 @@ export const migrations: Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'Rent entries cannot be edited. Reverse them instead.'); END;
     `,
   },
+  {
+    id: 5,
+    name: "job types for work entries",
+    sql: `
+      CREATE TABLE IF NOT EXISTS job_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(name) BETWEEN 1 AND 80));
+      -- The name is copied onto each work entry, so removing a custom type never changes past work or invoices.
+      ALTER TABLE work ADD COLUMN job_type TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 export async function migrate(db: Database, list: Migration[] = migrations): Promise<number[]> {
