@@ -46,3 +46,9 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# Dev Ledger local data (never commit real financial records)
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
