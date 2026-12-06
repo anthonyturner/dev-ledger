@@ -6,6 +6,7 @@ import { networkInterfaces } from "node:os";
 
 const tailnet = process.argv[2]?.replace(/\/$/, "");
 const port = Number(process.env.PORT || 3000);
+const localOnly = process.env.DEV_LEDGER_ACCESS === "local";
 const results = [];
 const check = (name, ok, detail = "") => results.push(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`);
 
@@ -27,10 +28,10 @@ const fake = tailnet ? new URL(tailnet).host : "my-pc.tail0000.ts.net";
 const pc = await local("/api/ledger");
 check("Dev Ledger is running on 127.0.0.1", pc.status === 200, String(pc.status || pc.body));
 const anonymous = await local("/api/ledger", { Host: fake });
-check("A tailnet request without a Tailscale identity is refused", anonymous.status === 401, String(anonymous.status));
+check(localOnly ? "A non-PC request is refused (this-PC-only mode)" : "A tailnet request without a Tailscale identity is refused", anonymous.status === (localOnly ? 403 : 401), String(anonymous.status));
 check("The refusal contains no ledger data", !anonymous.body.includes("invoices"));
 const stranger = await local("/api/ledger", { Host: fake, "Tailscale-User-Login": "someone-else@example.com" });
-check("Another Tailscale user is refused", stranger.status === 403, String(stranger.status));
+check(localOnly ? "A non-PC request with a Tailscale identity is refused" : "Another Tailscale user is refused", stranger.status === 403, String(stranger.status));
 check("Pages cannot be framed", pc.headers?.["x-frame-options"] === "DENY");
 
 const lan = Object.values(networkInterfaces()).flat().filter((nic) => nic && nic.family === "IPv4" && !nic.internal).map((nic) => nic.address);
