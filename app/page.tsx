@@ -7,7 +7,7 @@ import { totals as rentTotals } from "../lib/domain/rent";
 import { periodRange, type PeriodMode } from "../lib/domain/period";
 import { BUILT_IN_JOB_TYPES, balanceOf, invoiceLabel, kinds, money, status, workLabel, type Client, type Invoice, type JobType, type Settlement, type State, type Work } from "../lib/model";
 import { JobTypeSettings } from "./job-types";
-import { printAs } from "./print";
+import { deliverPdf, usePdf } from "./print";
 import { WorkReport } from "./work-report";
 
 function localDate(value = new Date()) {
@@ -160,6 +160,7 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
     if (await act({ ...data, date: form.get("date"), reason: form.get("reason") })) { setVoiding(false); setReversing(null); }
   }
   const voidLines: Work[] = invoice.voided && invoice.void_lines ? JSON.parse(invoice.void_lines) : [];
+  const pdf = usePdf();
   async function settle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const target = event.currentTarget;
@@ -169,7 +170,7 @@ function InvoiceDetail({ state, invoice, today, act, close }: { state: State; in
   return <>
     <div className="detail-tools actions">
       <button className="secondary" onClick={close}>Back to invoices</button>
-      <button className="secondary" onClick={() => printAs(`Invoice ${invoiceLabel(invoice)} - ${invoice.client_name}`)}>Print / save PDF</button>
+      <button className="secondary" disabled={!pdf} onClick={() => pdf && deliverPdf(pdf.invoicePdf(invoice, invoice.voided ? voidLines : items, receipts), `Invoice ${invoiceLabel(invoice)} - ${invoice.client_name}`)}>Save PDF</button>
       {!invoice.issued && <button onClick={() => act({ type: "issue", id: invoice.id, date: today })}>Mark issued</button>}
       {!invoice.issued && !confirmDiscard && <button className="secondary" onClick={() => setConfirmDiscard(true)}>Discard draft</button>}
       {confirmDiscard && !invoice.issued && <button className="warning" onClick={async () => { if (await act({ type: "discard", id: invoice.id })) close(); }}>Confirm discard</button>}
@@ -275,7 +276,7 @@ export default function Page() {
       <header className="heading"><div><h1>{view}</h1><p>{subtitles[view]}</p></div>
         {state && view === "Clients" && !clientEdit && <button onClick={() => setClientEdit("new")}>Add client</button>}
         {state && view === "Work log" && state.clients.length > 0 && !workEdit && !workReport && <div className="actions">
-          {state.work.length > 0 && <button className="secondary" onClick={() => setWorkReport(true)}>Print / save PDF</button>}
+          {state.work.length > 0 && <button className="secondary" onClick={() => setWorkReport(true)}>Work log PDF</button>}
           <button onClick={() => setWorkEdit("new")}>Log work</button>
         </div>}
         {state && view === "Invoices" && !selectedInvoice && !creating && <div className="actions">

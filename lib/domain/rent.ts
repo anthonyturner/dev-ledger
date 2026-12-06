@@ -87,3 +87,11 @@ export function statementOf(lines: readonly RentLine[], today: string): RentStat
     overdue: planned.filter((line) => line.date < today),
   };
 }
+
+export const RENT_LABELS: Record<RentKind, string> = { opening: "Opening balance", charge: "Rent charge", payment: "Payment", credit: "Rent credit from work" };
+
+export function rentStatus(line: Pick<RentLine, "state" | "kind">): string {
+  if (line.state === "reversed") return "Reversed";
+  if (line.state === "planned") return "Planned";
+  return line.kind === "payment" ? "Paid" : line.kind === "credit" ? "Credited" : "Owed";
+}

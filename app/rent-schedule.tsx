@@ -43,7 +43,7 @@ export function RentSchedule({ state, today, act }: { state: State; today: strin
   return <>
     <div className="rent-toolbar">
       <div className="fields"><Field label="Rent paid to"><ClientSelect clients={state.clients} value={client} onChange={setClient} /></Field></div>
-      <button type="button" className="secondary" disabled={!selected} onClick={() => setPrinting(true)}>Print / save PDF</button>
+      <button type="button" className="secondary" disabled={!selected} onClick={() => setPrinting(true)}>Statement PDF</button>
     </div>
     <div className="metrics">
       <article><span>Opening balance</span><strong>{money(sum.opening)}</strong></article>

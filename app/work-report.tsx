@@ -5,7 +5,7 @@ import { invoiceLabel, money, workLabel, type State } from "../lib/model";
 import { periodRange } from "../lib/domain/period";
 import { formatHours, workReport } from "../lib/domain/work-report";
 import { Field } from "./components";
-import { printAs } from "./print";
+import { deliverPdf, usePdf } from "./print";
 
 /** A printable work log report for a client (or all clients) and a date range. */
 export function WorkReport({ state, today, close }: { state: State; today: string; close: () => void }) {
@@ -20,12 +20,14 @@ export function WorkReport({ state, today, close }: { state: State; today: strin
     if (id === null) return "Unbilled";
     return invoiceLabel(state.invoices.find((invoice) => invoice.id === id) ?? { id, number: null });
   };
+  const pdf = usePdf();
+  const filter = { client: selected?.id ?? null, from, through: through < from ? from : through };
   const preset = (mode: "Week" | "Month") => { const [a, b] = periodRange(mode, today); setFrom(a); setThrough(b); };
 
   return <>
     <div className="detail-tools">
       <div className="actions"><button className="secondary" onClick={close}>Back to work log</button>
-        <button onClick={() => printAs(`Work log - ${selected?.name ?? "All clients"} - ${from} to ${through}`)}>Print / save PDF</button></div>
+        <button disabled={!pdf} onClick={() => pdf && deliverPdf(pdf.workReportPdf(state, filter, today), `Work log - ${selected?.name ?? "All clients"} - ${filter.from} to ${filter.through}`)}>Save PDF</button></div>
       <div className="fields">
         <Field label="Client"><select value={client} onChange={(event) => setClient(event.target.value)}><option value="">All clients</option>{state.clients.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
         <Field label="From"><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} required /></Field>
@@ -33,7 +35,7 @@ export function WorkReport({ state, today, close }: { state: State; today: strin
       </div>
       <div className="actions"><button type="button" className="text-button" onClick={() => preset("Week")}>This week</button><button type="button" className="text-button" onClick={() => preset("Month")}>This month</button>
         <button type="button" className="text-button" onClick={() => { const dates = state.work.map((w) => w.date).sort(); if (dates.length) { setFrom(dates[0]); setThrough(dates[dates.length - 1]); } }}>All work</button></div>
-      <p className="hint">On iPhone: tap Print / save PDF, then Share in the print preview, then Save to Files.</p>
+      <p className="hint">On iPhone, Save PDF opens the share sheet: choose Save to Files, Print or Mail. On a computer it downloads the PDF.</p>
     </div>
     <article className="invoice-document print-doc">
       <div className="invoice-head">

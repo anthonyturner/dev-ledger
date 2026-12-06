@@ -1,11 +1,9 @@
 "use client";
 
 import { money, type Client, type Profile } from "../lib/model";
-import { statementOf, type RentLine } from "../lib/domain/rent";
-import { printAs } from "./print";
+import { RENT_LABELS as labels, rentStatus as statusOf, statementOf, type RentLine } from "../lib/domain/rent";
+import { deliverPdf, usePdf } from "./print";
 
-const labels: Record<RentLine["kind"], string> = { opening: "Opening balance", charge: "Rent charge", payment: "Payment", credit: "Rent credit from work" };
-const statusOf = (line: RentLine) => line.state === "reversed" ? "Reversed" : line.state === "planned" ? "Planned" : line.kind === "payment" ? "Paid" : line.kind === "credit" ? "Credited" : "Owed";
 const signed = (line: RentLine) => (line.kind === "opening" || line.kind === "charge" ? "" : "−") + money(line.amount);
 const less = (amount: number) => (amount ? "−" : "") + money(amount);
 const detail = (line: RentLine) => [line.note, line.kind === "credit" ? `Invoice ${line.invoice_number ?? "draft " + line.invoice_id}` : "", line.state === "reversed" ? `Reversed: ${line.reversed_reason}` : ""].filter(Boolean).join(" · ");
@@ -14,11 +12,13 @@ const detail = (line: RentLine) => [line.note, line.kind === "credit" ? `Invoice
 export function RentStatement({ client, lines, profile, today, close }: { client: Client; lines: RentLine[]; profile: Profile; today: string; close: () => void }) {
   const { range, totals, upcoming, overdue } = statementOf(lines, today);
   const planned = [...overdue, ...upcoming];
+  const pdf = usePdf();
+  const title = `Rent statement - ${client.name} - ${today}`;
   return <>
     <div className="detail-tools actions">
       <button className="secondary" onClick={close}>Back to rent schedule</button>
-      <button onClick={() => printAs(`Rent statement - ${client.name} - ${today}`)}>Print / save PDF</button>
-      <p className="hint">On iPhone: tap Print / save PDF, then Share in the print preview, then Save to Files.</p>
+      <button disabled={!pdf} onClick={() => pdf && deliverPdf(pdf.rentStatementPdf(client, lines, profile, today), title)}>Save PDF</button>
+      <p className="hint">On iPhone, Save PDF opens the share sheet: choose Save to Files, Print or Mail. On a computer it downloads the PDF.</p>
     </div>
     <article className="invoice-document print-doc">
       <div className="invoice-head">
