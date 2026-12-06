@@ -66,3 +66,24 @@ export function totals(lines: readonly RentLine[]): RentTotals {
     projected: last?.projected ?? 0,
   };
 }
+
+export type RentStatement = {
+  /** First and last dated entry on the schedule, or null when it is empty. */
+  range: { from: string; through: string } | null;
+  totals: RentTotals;
+  /** Planned payments on or after today, oldest first. */
+  upcoming: RentLine[];
+  /** Planned payments dated before today that haven't been marked paid. */
+  overdue: RentLine[];
+};
+
+/** Everything a printed rent statement shows, from one person's schedule lines. */
+export function statementOf(lines: readonly RentLine[], today: string): RentStatement {
+  const planned = lines.filter((line) => line.state === "planned");
+  return {
+    range: lines.length ? { from: lines[0].date, through: lines[lines.length - 1].date } : null,
+    totals: totals(lines),
+    upcoming: planned.filter((line) => line.date >= today),
+    overdue: planned.filter((line) => line.date < today),
+  };
+}
