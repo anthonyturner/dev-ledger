@@ -48,7 +48,7 @@ next-env.d.ts
 .swc
 
 # Dev Ledger local data (never commit real financial records)
-data/
+/data/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
