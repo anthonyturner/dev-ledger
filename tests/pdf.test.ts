@@ -29,6 +29,6 @@ describe("PDF documents", () => {
 
       const work = text(workReportPdf(state, { client, from: "2026-11-01", through: "2026-11-30" }, "2026-12-06"));
       for (const expected of ["WORK LOG", "20.00", "Already invoiced", "Site work", "DL-2026-001"]) expect(work).toContain(expected);
-    } finally { dispose(); }
+    } finally { await dispose(); }
   });
 });

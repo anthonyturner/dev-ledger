@@ -10,27 +10,38 @@
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p electron/tsconfig.json",
     "db:check": "node --env-file-if-exists=.env.local scripts/db.mjs check",
     "db:backup": "node --env-file-if-exists=.env.local scripts/db.mjs backup",
     "db:restore": "node --env-file-if-exists=.env.local scripts/db.mjs restore",
-    "verify": "node --env-file-if-exists=.env.local scripts/verify-access.mjs"
+    "db:copy": "node --env-file-if-exists=.env.local scripts/db.mjs copy",
+    "verify": "node --env-file-if-exists=.env.local scripts/verify-access.mjs",
+    "desktop:build": "node scripts/desktop/build.mjs",
+    "desktop": "npm run desktop:build && electron .",
+    "desktop:dist": "npm run desktop:build && electron-builder --win --publish never"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "next": "16.5.0",
+    "pg": "^8.23.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^24",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9",
     "vitest": "^5.1.2"
-  }
+  },
+  "description": "Private work log, invoicing and rent schedule. Runs as a Windows desktop app.",
+  "author": "Anthony Turner",
+  "main": "electron-dist/main.js"
 }

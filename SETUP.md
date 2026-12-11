@@ -1,5 +1,7 @@
 # Running Dev Ledger on your PC
 
+> **Prefer the desktop app.** Dev Ledger now installs as a Windows app with one icon, and can keep its records in Supabase. See [docs/desktop-and-supabase.md](docs/desktop-and-supabase.md). This page covers the older setup: an always-on server plus Tailscale for phone access.
+
 Dev Ledger runs on your Windows PC, and its data is a single SQLite file on that PC. No cloud database is involved and no public website is exposed. Your phone and laptop reach it privately through Tailscale, but only while the PC is on.
 
 **Do not enter real records until every check in step 6 passes.**

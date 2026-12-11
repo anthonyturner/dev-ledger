@@ -16,7 +16,7 @@ export const saveWork: Command = {
     const jobType = jobTypeName(input.jobType);
     const description = text(input.description, "Description", !jobType);
     // A job type typed in the form that isn't saved yet becomes one of your custom types.
-    if (jobType && !isBuiltIn(jobType)) await tx.run("INSERT OR IGNORE INTO job_types(name) VALUES (?)", [jobType]);
+    if (jobType && !isBuiltIn(jobType)) await tx.run("INSERT INTO job_types(name) VALUES (?) ON CONFLICT DO NOTHING", [jobType]);
     const args = [client.id, isoDate(input.date, "work date"), jobType, description, minutes, rate, amount];
     if (input.id) {
       const result = await tx.run(

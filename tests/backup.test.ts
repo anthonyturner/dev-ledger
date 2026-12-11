@@ -6,7 +6,7 @@ type Made = Awaited<ReturnType<typeof makeLedger>>;
 let source: Made;
 let target: Made;
 beforeEach(async () => { source = await makeLedger(); target = await makeLedger(); });
-afterEach(() => { source.dispose(); target.dispose(); });
+afterEach(async () => { await source.dispose(); await target.dispose(); });
 
 describe("backup and restore", () => {
   it("round-trips every record, including voids, reversals, rent and history", async () => {

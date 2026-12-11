@@ -1,0 +1,31 @@
+name: Desktop installer
+# Builds the Windows installer. Download it from the run's Artifacts section.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["electron/**", "electron-builder.yml", "scripts/desktop/**", "package.json", "package-lock.json", "next.config.ts", ".github/workflows/desktop.yml"]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:dist
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          # No code-signing certificate: build an unsigned installer.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dev-Ledger-Setup
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30

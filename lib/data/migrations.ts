@@ -2,7 +2,21 @@ import type { Database } from "./database";
 
 export type Migration = { id: number; name: string; sql: string };
 
-/** Append-only. Never edit a migration that has shipped; add a new one. */
+/**
+ * Everything one SQL dialect needs to bring a database up to date. Each storage adapter
+ * ships its own schema; the migration ids are shared, so a backup taken from one
+ * dialect restores into the other at the same version.
+ */
+export type Schema = {
+  /** Runs once per connection before migrating: creates schema_migrations. */
+  bootstrap: string;
+  /** Append-only. Never edit a migration that has shipped; add a new one with the same id in every dialect. */
+  migrations: Migration[];
+  /** Splits one migration into statements that can each be run with Tx.run. */
+  split(sql: string): string[];
+};
+
+/** SQLite migrations. Append-only. Never edit a migration that has shipped; add a new one. */
 export const migrations: Migration[] = [
   {
     id: 1,
@@ -130,13 +144,20 @@ export const migrations: Migration[] = [
   },
 ];
 
-export async function migrate(db: Database, list: Migration[] = migrations): Promise<number[]> {
-  await db.exec("PRAGMA foreign_keys = ON; CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);");
+export const sqliteSchema: Schema = {
+  bootstrap: "PRAGMA foreign_keys = ON; CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);",
+  migrations,
+  split: splitStatements,
+};
+
+/** Applies every pending migration of the schema, each in its own write transaction. Returns the ids applied. */
+export async function migrate(db: Database, schema: Schema = sqliteSchema): Promise<number[]> {
+  await db.exec(schema.bootstrap);
   const applied: number[] = [];
-  for (const migration of [...list].sort((a, b) => a.id - b.id)) {
+  for (const migration of [...schema.migrations].sort((a, b) => a.id - b.id)) {
     const done = await db.write(async (tx) => {
       if (await tx.get("SELECT id FROM schema_migrations WHERE id = ?", [migration.id])) return false;
-      for (const statement of splitStatements(migration.sql)) await tx.run(statement);
+      for (const statement of schema.split(migration.sql)) await tx.run(statement);
       await tx.run("INSERT INTO schema_migrations(id, name, applied_at) VALUES (?, ?, ?)", [migration.id, migration.name, new Date().toISOString()]);
       return true;
     });

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Dev Ledger database</title>
+<style>
+  :root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; padding: 24px; background: #0b0f17; color: #e6e9ef; font-size: 14px; line-height: 1.45; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: #a7b0c0; margin: 6px 0 14px; }
+  fieldset { border: 1px solid #263042; border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; }
+  legend { padding: 0 6px; color: #a7b0c0; }
+  label { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+  input[type=password], input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #334055; background: #121826; color: inherit; font-family: Consolas, monospace; font-size: 13px; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid #334055; background: #1a2232; color: inherit; cursor: pointer; }
+  button.primary { background: #3b82f6; border-color: #3b82f6; color: white; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .muted { color: #8792a6; font-size: 12px; }
+  .error { color: #fca5a5; white-space: pre-wrap; }
+  code { font-family: Consolas, monospace; color: #cbd5e1; word-break: break-all; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Database</h1>
+<p>Currently using: <code id="current">…</code></p>
+
+<fieldset>
+  <legend>Where your records live</legend>
+  <label><input type="radio" name="where" value="local"> <span>This PC only (a SQLite file in <code id="local-path"></code>)</span></label>
+  <label><input type="radio" name="where" value="remote"> <span>Supabase or another Postgres database, so other devices can use the same records</span></label>
+</fieldset>
+
+<fieldset id="remote">
+  <legend>Supabase connection</legend>
+  <p class="muted">In Supabase, open your Dev Ledger project, choose <b>Connect</b>, and copy the <b>Session pooler</b> connection string. Replace <code>[YOUR-PASSWORD]</code> with the database password. It is stored encrypted on this PC.</p>
+  <input id="url" type="password" autocomplete="off" spellcheck="false" placeholder="postgresql://postgres.xxxx:password@aws-0-region.pooler.supabase.com:5432/postgres">
+  <div class="row" style="margin-top:6px"><label style="margin:0"><input id="show" type="checkbox"> Show</label><span class="muted" id="keep-hint">Leave empty to keep the saved connection.</span></div>
+  <p class="muted" style="margin-top:12px">SSL certificate (recommended): in Supabase, Database Settings, SSL Configuration, download the certificate and choose it here so the connection is fully verified.</p>
+  <div class="row"><button id="choose-ca" type="button">Choose certificate…</button><code id="ca">None</code><button id="clear-ca" type="button">Clear</button></div>
+</fieldset>
+
+<p class="error" id="error"></p>
+<div class="actions"><button id="cancel" type="button">Cancel</button><button id="save" class="primary" type="button">Save and restart</button></div>
+<script src="settings.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@ import { exportSnapshot, restoreSnapshot } from "../lib/backup/snapshot";
 import { isBuiltIn, workLabel } from "../lib/domain/job-types";
 import { makeLedger } from "./helpers";
 
-let dispose: () => void = () => {};
+let dispose: () => Promise<void> = async () => {};
 afterEach(() => dispose());
 
 async function setup() {
@@ -66,6 +66,6 @@ describe("job types", () => {
       const restored = await target.ledger.readState();
       expect(restored.jobTypes.map((item) => item.name)).toEqual(["Accessibility"]);
       expect(workLabel(restored.work[0])).toBe("Authentication & security: Login");
-    } finally { target.dispose(); }
+    } finally { await target.dispose(); }
   });
 });

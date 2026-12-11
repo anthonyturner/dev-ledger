@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { LibsqlDatabase } from "../lib/data/libsql";
+import type { Database } from "../lib/data/database";
 import type { LedgerService } from "../lib/ledger/ledger-service";
 import type { State } from "../lib/domain/model";
 import { buildSchedule, statementOf, totals, type RentSource } from "../lib/domain/rent";
@@ -50,8 +50,8 @@ describe("statementOf", () => {
 });
 
 let ledger: LedgerService;
-let db: LibsqlDatabase;
-let dispose: () => void;
+let db: Database;
+let dispose: () => Promise<void>;
 beforeEach(async () => ({ ledger, db, dispose } = await makeLedger()));
 afterEach(() => dispose());
 

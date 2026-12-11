@@ -9,14 +9,15 @@ export async function exportSnapshot(db: Database, now = new Date()): Promise<Sn
   return db.read(async (tx) => {
     const schema = (await tx.get<{ id: number }>("SELECT MAX(id) AS id FROM schema_migrations"))?.id ?? 0;
     const tables = {} as Snapshot["tables"];
-    for (const table of TABLES) tables[table] = await tx.all<Record<string, SqlValue>>(`SELECT * FROM ${table} ORDER BY rowid`);
+    for (const table of TABLES) tables[table] = await tx.all<Record<string, SqlValue>>(`SELECT * FROM ${table} ORDER BY id`);
     return { format: "dev-ledger-backup", version: 1, schema, createdAt: now.toISOString(), tables };
   });
 }
 
 async function insertRow(tx: Tx, table: TableName, row: Record<string, SqlValue>) {
   const columns = Object.keys(row);
-  await tx.run(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, columns.map((column) => row[column]));
+  for (const column of columns) if (!/^[a-z_]+$/.test(column)) throw new Error(`Unexpected column in backup: ${column}`);
+  await tx.run(`INSERT INTO ${table} (${columns.map((column) => `"${column}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, columns.map((column) => row[column]));
 }
 
 /**
@@ -39,6 +40,7 @@ export async function restoreSnapshot(db: Database, snapshot: Snapshot): Promise
         await insertRow(tx, table, table === "invoices" ? { ...row, voided: null, void_reason: null, void_lines: null } : row);
       }
     }
+    await db.syncIdSequences?.(tx, TABLES);
     for (const row of voids) {
       await tx.run("UPDATE invoices SET voided = ?, void_reason = ?, void_lines = ? WHERE id = ?", [row.voided, row.void_reason, row.void_lines, row.id]);
     }

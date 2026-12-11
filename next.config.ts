@@ -12,6 +12,9 @@ const securityHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // The desktop build (npm run desktop:build) bundles a self-contained server for Electron.
+  output: process.env.DEV_LEDGER_STANDALONE === "1" ? "standalone" : undefined,
+  serverExternalPackages: ["pg", "@libsql/client"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
