@@ -1,26 +1,21 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { LibsqlDatabase } from "../lib/data/libsql";
-import { migrate } from "../lib/data/migrations";
+import type { Database } from "../lib/data/database";
+import { migrate, sqliteSchema } from "../lib/data/migrations";
+import { postgresSchema } from "../lib/data/postgres-migrations";
 import { LedgerService } from "../lib/ledger/ledger-service";
 import type { State } from "../lib/domain/model";
+import { makeDatabase } from "./db";
 
-let dir: string;
-let db: LibsqlDatabase;
+let db: Database;
 let ledger: LedgerService;
+let dispose: () => Promise<void>;
+const schema = process.env.TEST_POSTGRES_URL ? postgresSchema : sqliteSchema;
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), "dev-ledger-"));
-  db = new LibsqlDatabase({ url: "file:" + join(dir, "test.db") });
-  await migrate(db);
+  ({ db, dispose } = await makeDatabase());
   ledger = new LedgerService(db);
 });
-afterEach(() => {
-  db.close();
-  rmSync(dir, { recursive: true, force: true });
-});
+afterEach(() => dispose());
 
 const nov = (client: number) => ({ type: "invoice", client, start: "2026-11-01", end: "2026-11-30", due: "2026-12-14" });
 
@@ -37,7 +32,7 @@ async function setup(): Promise<{ client: number; state: State }> {
 
 describe("migrations", () => {
   it("are idempotent", async () => {
-    expect(await migrate(db)).toEqual([]);
+    expect(await migrate(db, schema)).toEqual([]);
   });
 });
 

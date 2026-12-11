@@ -16,5 +16,7 @@ export interface Database {
   read<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Runs a multi-statement script outside a transaction (used by migrations). */
   exec(sql: string): Promise<void>;
+  /** After rows were inserted with explicit ids (restore), lets generated ids continue past them. Not needed by SQLite. */
+  syncIdSequences?(tx: Tx, tables: readonly string[]): Promise<void>;
   close(): void;
 }

@@ -53,5 +53,9 @@ next-env.d.ts
 *.sqlite-shm
 *.sqlite-wal
 
+# Desktop app build output
+/electron-dist/
+/release/
+
 # Database backups contain financial records
 /backups/

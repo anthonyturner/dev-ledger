@@ -19,12 +19,13 @@ export const createDraft: Command = {
     if (!profile?.name) throw new LedgerError("Set your billing name in Settings first.");
     const items = await tx.all<Work>("SELECT * FROM work WHERE client_id = ? AND date BETWEEN ? AND ? AND invoice_id IS NULL", [client.id, start, end]);
     if (!items.length) throw new LedgerError("There is no unbilled work for this client in that period.");
-    const invoice = await tx.run(
-      "INSERT INTO invoices(client_id, client_name, client_email, seller_name, seller_email, start, end, due, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    const invoice = await tx.get<{ id: number }>(
+      'INSERT INTO invoices(client_id, client_name, client_email, seller_name, seller_email, start, "end", due, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
       [client.id, client.name, client.email, profile.name, profile.email, start, end, due, sum(items.map((item) => item.amount))],
     );
+    if (!invoice) throw new Error("The invoice was not created.");
     for (const item of items) {
-      const attached = await tx.run("UPDATE work SET invoice_id = ? WHERE id = ? AND invoice_id IS NULL", [invoice.lastInsertRowid, item.id]);
+      const attached = await tx.run("UPDATE work SET invoice_id = ? WHERE id = ? AND invoice_id IS NULL", [invoice.id, item.id]);
       if (!attached.changes) throw new LedgerError("Some of this work was billed by another change. Try again.");
     }
   },

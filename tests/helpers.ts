@@ -1,17 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { LibsqlDatabase } from "../lib/data/libsql";
-import { migrate } from "../lib/data/migrations";
 import { LedgerService } from "../lib/ledger/ledger-service";
+import { makeDatabase } from "./db";
 
-/** A ledger on a throwaway database file. Call dispose() in afterEach. */
+/** A ledger on a throwaway database (see makeDatabase). Call dispose() in afterEach. */
 export async function makeLedger(now = () => new Date("2026-12-06T12:00:00Z")) {
-  const dir = mkdtempSync(join(tmpdir(), "dev-ledger-"));
-  const db = new LibsqlDatabase({ url: "file:" + join(dir, "test.db") });
-  await migrate(db);
+  const { db, dispose } = await makeDatabase();
   const ledger = new LedgerService(db, undefined, now);
-  return { db, ledger, dispose: () => { db.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { db, ledger, dispose };
 }
 
 /** Worked example: 20 hours at $24 in November 2026, drafted and issued on Dec 2. Returns the invoice id. */

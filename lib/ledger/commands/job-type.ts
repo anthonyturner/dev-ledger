@@ -9,7 +9,7 @@ export const addJobType: Command = {
   async execute(tx, input) {
     const name = jobTypeName(input.name, true);
     if (isBuiltIn(name)) throw new LedgerError(`"${name}" is already a built-in job type.`);
-    const result = await tx.run("INSERT OR IGNORE INTO job_types(name) VALUES (?)", [name]);
+    const result = await tx.run("INSERT INTO job_types(name) VALUES (?) ON CONFLICT DO NOTHING", [name]);
     if (!result.changes) throw new LedgerError(`You already have a job type called "${name}".`);
   },
 };

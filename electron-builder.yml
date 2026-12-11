@@ -1,0 +1,42 @@
+# Packages Dev Ledger as a desktop app. Run `npm run desktop:dist` on Windows to make the installer.
+appId: com.anthonyturner.devledger
+productName: Dev Ledger
+copyright: Copyright © Anthony Turner
+directories:
+  output: release
+  buildResources: build
+# The Electron shell itself has no runtime dependencies; the Next.js server brings its own.
+files:
+  - package.json
+  - electron-dist/**
+  - electron/settings.html
+  - electron/settings.js
+  - "!node_modules/**"
+extraResources:
+  - from: .next/standalone
+    to: app-server
+    # Dot folders are skipped unless named. node_modules is always skipped here; afterPack copies it.
+    filter: ["**/*", ".next/**/*"]
+  - from: public/icons/icon-512.png
+    to: icon.png
+afterPack: scripts/desktop/after-pack.cjs
+asar: true
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: public/icons/icon-512.png
+  artifactName: Dev-Ledger-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Dev Ledger
+  # Keep records and settings in %APPDATA%\Dev Ledger when uninstalling.
+  deleteAppDataOnUninstall: false
+linux:
+  target: dir
+  icon: public/icons/icon-512.png
